@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последний подтверждённый результат
+## Текущий AVB release-blocker
+
+**46882174699 SUCCESS только диагностики:** у исходной GSI реально обнаружены AVB footer/vbmeta (algorithm_type=1, flags=0); у compacted/patched copies footer на EOF отсутствует. Подпись/ключ/digests/device-chain не проверены. Значит, ext4/fsck/patch PASS **не разрешают установку**; pipeline не сохранил исходный appended AVB package как валидную цепочку. [Evidence](evidence/avb-46882174699.json), [ограничения и следующий gate](READY-BASE-SECURITY.md). Никакого AVB bypass/подписи/flash не делалось; **25–30%**.
+
+## Последний подтверждённый ext4 результат
 
 **46867424515 SUCCESS: уменьшенная и исправленная disposable копия image, 2055127040 bytes (~1.914 GiB).** Rust pipeline: grow/unshare → `resize2fs -M` → fsck → preservation checks → две inert remote-support замены в новой compacted copy → readback/fsck/full byte diff. Проверки: 5474 regular files, 6665 inode, 6667 xattrs, 765 directories/8194 entries, 426 symlinks. После правки **439 changed bytes только в двух ranges**, остальной compacted baseline неизменен.
 

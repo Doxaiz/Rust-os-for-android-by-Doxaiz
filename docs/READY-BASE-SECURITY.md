@@ -287,3 +287,31 @@ Rust дополнительно проверяет ext4 magic, block size, block
 Теперь **4 GiB больше не обязательный размер результата** данного лабораторного пути: есть проверенный compacted+patched вариант ~1.914 GiB. Но size partition пользователя не получен и partition fit не подтверждён; размер исходного файла GSI не равен размеру system partition. Нельзя автоматически выбирать shrink/расширение раздела по этой таблице.
 
 **Следующие gates:** определить AVB/footer/signature policy кандидата и допустимый способ запуска/доставки, не выдавая отсутствие footer за отключение verified boot на устройстве; совместимость kernel/vendor и реальная загрузка остаются непроверенными. 2GB RAM и broad GSI compatibility не доказываются размером ext4. Готовность **25–30%**, runtime/performance claims отсутствуют.
+
+## AVB: у оригинала есть footer, у compacted/patch copies на EOF нет — RELEASE BLOCKER
+
+[Run **46882174699**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/46882174699), source d6a07df, **SUCCESS диагностического pipeline**, **НЕ** AVB/security/boot PASS. [Full CI 46882174697](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/46882174697) SUCCESS с Rust footer/header tests.
+
+Новый dependency-free Rust parser `avb.rs` читает ровно 64 bytes на EOF, при `AVBf` — bounded 256-byte `AVB0` header по проверенному offset. Проверяются big-endian offsets/размеры, overflow, границы authentication/auxiliary subregions, версии/reserved fields и alignment. Это **структурная инспекция выбранных полей**, без криптографической проверки, чтения ключа доверия или проверки descriptor digests. Наличие структурно корректных полей не означает допустимую подпись.
+
+Форматы сверены с конкретным upstream [AvbFooter](https://github.com/LineageOS/android_external_avb/blob/5b9967317241775cdf985c9236741ac4243de420/libavb/avb_footer.h) и [AvbVBMetaImageHeader](https://github.com/LineageOS/android_external_avb/blob/5b9967317241775cdf985c9236741ac4243de420/libavb/avb_vbmeta_image.h). Никакой код внутри Android image не выполняется.
+
+| Наблюдение | Оригинальный raw image | Compacted / patched copies |
+| --- | --- | --- |
+| File length | 1815896064 | 2055127040 |
+| AVB footer **на конце файла** | **есть** | **нет** |
+| Footer original image size | 1787154432 | — |
+| vbmeta offset / size | 1815478272 / 1728 | — |
+| algorithm type / flags | 1 / 0 | — |
+| auth / aux block bytes | 320 / 1152 | — |
+| rollback index / location | 1793491200 / 0 | — |
+| descriptor bytes | 584 | — |
+| Signature / trusted key / digests verified | **нет** | **нет** |
+
+[Точное evidence](evidence/avb-46882174699.json) включает API notices всех трёх этапов. Исходный SHA не изменён; content/metadata/topology/xattrs, shrink и узкая patch-проверка снова PASS. Копии удалены.
+
+**Практический вывод:** наш лабораторный ext4 pipeline не сохраняет исходный appended AVB package как валидную цепочку загрузки. Shrink даёт файл точно filesystem length, без исходного EOF footer; unshare и patch также меняют защищаемые данные. Поэтому нельзя считать compacted result пригодным для установки только потому, что fsck прошёл. Прежний full-image diff доказывает лишь узость двухфайлового patch относительно *уже нормализованного* baseline, а не сохранение AVB исходной GSI.
+
+Нельзя просто вернуть старые footer/vbmeta поверх новых данных: исходные digest/signature не подтверждают изменённое содержимое. Также **отсутствие footer на новом EOF не доказывает** отсутствие старых AVB bytes где-то внутри файла, отсутствие external vbmeta/chain или отключение Verified Boot на телефоне. `flags=0` относится к считанному image header, не к device lock/bootloader policy.
+
+**Следующий gate:** разобрать descriptor types/partition names/hash-tree параметры исходного vbmeta и проверить их данные независимым способом; установить допустимую device-chain/partition policy до любого release. Re-signing собственным ключом сам по себе не сделает ключ доверенным для bootloader. Здесь **не** выполнялись отключение verity/verification, подпись «для установки», unlock/flash, изменение vbmeta устройства или телефонных разделов. Runtime/boot/performance remain unverified. Готовность **25–30%**.

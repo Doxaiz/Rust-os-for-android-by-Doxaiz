@@ -78,6 +78,24 @@ mod tests {
         assert!(footer(&data[..63],8192).is_err());
     }
     #[test]
+    fn absent_footer_never_reports_boot_or_signature_approval() {
+        let path = std::env::temp_dir().join(format!("doxaiz-avb-no-footer-{}", std::process::id()));
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new().create_new(true).write(true).open(&path).unwrap();
+        file.write_all(&[0u8; 4096]).unwrap(); drop(file);
+        let report = inspect(&path).unwrap();
+        assert!(report.contains("avb_footer_at_end=false"));
+        assert!(report.contains("signature_verified=false"));
+        assert!(report.contains("boot_approved=false"));
+        assert!(report.contains("absence_does_not_prove_verified_boot_disabled=true"));
+        std::fs::remove_file(path).unwrap();
+        let mut data = valid_footer(); data[36] = 1;
+        assert!(footer(&data,8192).is_err());
+        data = valid_footer(); data[4..8].copy_from_slice(&2u32.to_be_bytes());
+        assert!(footer(&data,8192).is_err());
+    }
+
+    #[test]
     fn vbmeta_header_regions_are_not_signature_attestation() {
         let mut data=[0u8;256]; data[..4].copy_from_slice(b"AVB0");data[4..8].copy_from_slice(&1u32.to_be_bytes());
         assert!(header(&data,256).unwrap().contains("algorithm_type=0"));
