@@ -86,6 +86,20 @@ pub fn experiment(input: &Path, output: &Path) -> Result<(), String> {
         return Err("shared_blocks filesystem refused: cannot prove exclusive file data ownership".into());
     }
     command("e2fsck", &["-f", "-n", input_str])?;
+    data_only_copy(input, output, INPUT_SHA)
+}
+
+// Private: only original guard or verified normalization pipeline may call it.
+// Not an alternate CLI accepting caller-provided baseline hashes.
+fn data_only_copy(input: &Path, output: &Path, baseline_sha: &str) -> Result<(), String> {
+    let input_str = input.to_str().ok_or("UTF-8 input path required")?;
+    let meta = fs::metadata(input).map_err(|e| e.to_string())?;
+    if sha(input_str)? != baseline_sha { return Err("baseline SHA mismatch".into()); }
+    let mut original = File::open(input).map_err(|e| e.to_string())?;
+    let flags = read_at(&mut original, 1124, 4)?;
+    if u32::from_le_bytes(flags.try_into().map_err(|_| "feature word")?) & 0x4000 != 0 {
+        return Err("shared_blocks copy editing refused".into());
+    }
     let mut mappings = Vec::new();
     for (path, reviewed, replacement) in FILES {
         if reviewed.len() > 4096 || replacement.len() > reviewed.len() {
@@ -153,12 +167,12 @@ pub fn experiment(input: &Path, output: &Path) -> Result<(), String> {
     if changed == 0 || copy.metadata().map_err(|e| e.to_string())?.len() != meta.len() {
         return Err("empty edit or image size change".into());
     }
-    if sha(input_str)? != INPUT_SHA { return Err("original changed during experiment".into()); }
+    if sha(input_str)? != baseline_sha { return Err("original changed during experiment".into()); }
     let hash = sha(raw_str)?;
-    if hash == INPUT_SHA { return Err("expected modified image hash".into()); }
+    if hash == baseline_sha { return Err("expected modified image hash".into()); }
     // Completion marker last. Original metadata/data outside two byte ranges
     // are not intentionally changed; ext4 data checksums/AVB are NOT repaired.
-    let report = format!("scope=unbooted-two-file-data-only-experiment\ninput_sha256={INPUT_SHA}\noutput_sha256={hash}\ne2fsck_exit=0\ninode_stat_unchanged=true\noutside_two_file_ranges_unchanged=true\nchanged_bytes={changed}\nboot_tested=false\navb_verified=false\nrelease_approved=false\n{fsck}");
+    let report = format!("scope=unbooted-two-file-data-only-experiment\ninput_sha256={baseline_sha}\noutput_sha256={hash}\ne2fsck_exit=0\ninode_stat_unchanged=true\noutside_two_file_ranges_unchanged=true\nchanged_bytes={changed}\nboot_tested=false\navb_verified=false\nrelease_approved=false\n{fsck}");
     fs::write(output.join("result.txt"), report).map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -248,6 +262,16 @@ pub fn normalize_experiment(input: &Path, output: &Path) -> Result<(), String> {
         let audit = crate::content::compare(input, &target, output)?;
         write_probe_file(&output.join("content-comparison.txt"), audit.as_bytes())?;
         let hash = sha(target_str)?;
+        let patched_dir = output.join("patched");
+        let patch_result = data_only_copy(&target, &patched_dir, &hash);
+        // Always remove any partial/complete unbooted patch copy as well.
+        let patched_image = patched_dir.join("UNBOOTED-NOT-FOR-FLASH.img");
+        if fs::symlink_metadata(&patched_image).is_ok() {
+            fs::remove_file(&patched_image).map_err(|e| e.to_string())?;
+        }
+        patch_result?;
+        let patch_report = fs::read(patched_dir.join("result.txt")).map_err(|e| e.to_string())?;
+        write_probe_file(&output.join("patch-experiment.txt"), &patch_report)?;
         Ok(hash)
     })();
     if sha(name)? != INPUT_SHA { return Err("ORIGINAL INPUT CHANGED: discard experiment".into()); }
@@ -255,7 +279,8 @@ pub fn normalize_experiment(input: &Path, output: &Path) -> Result<(), String> {
         Ok(hash) => ("completed-layout-only", format!("normalized_sha256={hash}")),
         Err(error) => ("failed-discard-copy", format!("error={error}")),
     };
-    let report = format!("scope=disposable-normalization-feasibility\nstatus={status}\n{details}\nsource_unchanged=true\nall_files_metadata_verified=false\nhardening_applied=false\nboot_tested=false\npartition_fit_verified=false\nrelease_approved=false\n");
+    let patch_completed = result.is_ok();
+    let report = format!("scope=disposable-normalization-feasibility\nstatus={status}\n{details}\nsource_unchanged=true\nall_files_metadata_verified=false\npatch_experiment_completed={patch_completed}\nboot_tested=false\npartition_fit_verified=false\nrelease_approved=false\n");
     write_probe_file(&output.join("normalization.txt"), report.as_bytes())?;
     // No large invalid or unbooted output survives the host diagnostic.
     fs::remove_file(&target).map_err(|e| e.to_string())?;

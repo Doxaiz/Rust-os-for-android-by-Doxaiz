@@ -119,7 +119,7 @@ jobs:
           # GitHub caps notices per step. Publish primary verdict first and
           # group all metadata into ONE notice rather than silently losing it.
           groups = {
-              'verdict': ['normalization.txt', 'content-comparison.txt', 'resize.exit.txt', 'unshare.exit.txt', 'final-fsck.exit.txt'],
+              'verdict': ['normalization.txt', 'patch-experiment.txt', 'content-comparison.txt', 'resize.exit.txt', 'unshare.exit.txt', 'final-fsck.exit.txt'],
               'resize': ['resize.stdout.txt', 'resize.stderr.txt'],
               'unshare': ['unshare.stdout.txt', 'unshare.stderr.txt'],
               'fsck': ['final-fsck.stdout.txt', 'final-fsck.stderr.txt'],
@@ -215,4 +215,5 @@ jobs:
         if: always()
         run: |
           rm -rf reports/ready-base/normalization/content-dumps
+          rm -f reports/ready-base/normalization/patched/UNBOOTED-NOT-FOR-FLASH.img
           rm -f reports/ready-base/candidate.img.gz reports/ready-base/candidate.img.gz.part reports/ready-base/original.raw reports/ready-base/image-experiment/UNBOOTED-NOT-FOR-FLASH.img reports/ready-base/normalization/UNBOOTED-NOT-FOR-FLASH.img
