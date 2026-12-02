@@ -119,8 +119,8 @@ jobs:
           # GitHub caps notices per step. Publish primary verdict first and
           # group all metadata into ONE notice rather than silently losing it.
           groups = {
-              'verdict': ['normalization.txt', 'patch-experiment.txt', 'content-comparison.txt', 'resize.exit.txt', 'unshare.exit.txt', 'final-fsck.exit.txt'],
-              'resize': ['resize.stdout.txt', 'resize.stderr.txt'],
+              'verdict': ['normalization.txt', 'size-experiment.txt', 'patch-experiment.txt', 'content-comparison.txt', 'resize.exit.txt', 'unshare.exit.txt', 'final-fsck.exit.txt'],
+              'resize': ['resize.stdout.txt', 'resize.stderr.txt', 'shrink.stdout.txt', 'shrink.stderr.txt', 'shrink.exit.txt'],
               'unshare': ['unshare.stdout.txt', 'unshare.stderr.txt'],
               'fsck': ['final-fsck.stdout.txt', 'final-fsck.stderr.txt'],
               'reviewed-file-metadata': [p.name for p in sorted(root.glob('file-*.txt'))],

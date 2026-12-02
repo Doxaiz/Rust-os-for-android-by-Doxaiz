@@ -243,12 +243,21 @@ pub fn normalize_experiment(input: &Path, output: &Path) -> Result<(), String> {
         drop(copy);
         normalization_stage(output, "resize", "resize2fs", &[target_str])?;
         normalization_stage(output, "unshare", "e2fsck", &["-f", "-y", "-E", "unshare_blocks", target_str])?;
+        normalization_stage(output, "pre-shrink-fsck", "e2fsck", &["-f", "-n", target_str])?;
+        // -M minimizes this disposable regular host file, NEVER a partition.
+        // No -f override: resize2fs must accept the filesystem itself.
+        normalization_stage(output, "shrink", "resize2fs", &["-M", target_str])?;
         normalization_stage(output, "final-fsck", "e2fsck", &["-f", "-n", target_str])?;
         let mut normalized = File::open(&target).map_err(|e| e.to_string())?;
         let flags = read_at(&mut normalized, 1124, 4)?;
         if u32::from_le_bytes(flags.try_into().map_err(|_| "invalid feature word")?) & 0x4000 != 0 {
             return Err("shared_blocks still present".into());
         }
+        let superblock = read_at(&mut normalized, 1024, 1024)?;
+        let compact_bytes = compact_geometry(&superblock, normalized.metadata().map_err(|e| e.to_string())?.len())?;
+        let delta = compact_bytes as i64 - 1815896064i64;
+        let size_report = format!("scope=host-filesystem-size-not-device-partition-fit\noriginal_file_bytes=1815896064\nlab_growth_file_bytes=4294967296\ncompacted_file_bytes={compact_bytes}\ncompacted_minus_original_bytes={delta}\nresize2fs_minimize_completed=true\nmathematical_minimum_proven=false\nphone_partition_size_known=false\npartition_fit_verified=false\n");
+        write_probe_file(&output.join("size-experiment.txt"), size_report.as_bytes())?;
         for (index, (path, original, _)) in FILES.iter().enumerate() {
             let data = command("debugfs", &["-R", &format!("cat {path}"), target_str])?;
             if data.as_bytes() != *original { return Err("reviewed file changed during normalization".into()); }
@@ -285,6 +294,23 @@ pub fn normalize_experiment(input: &Path, output: &Path) -> Result<(), String> {
     // No large invalid or unbooted output survives the host diagnostic.
     fs::remove_file(&target).map_err(|e| e.to_string())?;
     result.map(|_| ())
+}
+
+// Scope: one 4096-byte-block ext4 filesystem exactly filling a host file.
+fn compact_geometry(sb: &[u8], file_len: u64) -> Result<u64, String> {
+    if sb.len() != 1024 || sb[56..58] != [0x53, 0xef]
+        || u32::from_le_bytes(sb[24..28].try_into().unwrap()) != 2 {
+        return Err("unsupported compact filesystem geometry".into());
+    }
+    let low = u32::from_le_bytes(sb[4..8].try_into().unwrap()) as u64;
+    let incompat = u32::from_le_bytes(sb[96..100].try_into().unwrap());
+    let high = if incompat & 0x80 != 0 { u32::from_le_bytes(sb[336..340].try_into().unwrap()) as u64 } else { 0 };
+    let blocks = low | (high << 32);
+    let bytes = blocks.checked_mul(4096).ok_or("filesystem size overflow")?;
+    if bytes == 0 || bytes != file_len || bytes >= 4 * 1024 * 1024 * 1024 {
+        return Err("compact image must exactly match filesystem and be smaller than lab file".into());
+    }
+    Ok(bytes)
 }
 
 pub(crate) fn normalization_stage(output: &Path, stage: &str, program: &str, args: &[&str]) -> Result<(), String> {
@@ -346,6 +372,20 @@ fn write_probe_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn compact_size_rejects_trailers_truncation_zero_and_wrong_geometry() {
+        let mut sb = vec![0u8; 1024];
+        sb[56..58].copy_from_slice(&0xef53u16.to_le_bytes());
+        sb[24..28].copy_from_slice(&2u32.to_le_bytes());
+        sb[4..8].copy_from_slice(&100u32.to_le_bytes());
+        assert_eq!(compact_geometry(&sb, 409600).unwrap(), 409600);
+        for len in [0, 409599, 409601, 4294967296] { assert!(compact_geometry(&sb, len).is_err()); }
+        assert!(compact_geometry(&sb[..100], 409600).is_err());
+        sb[96..100].copy_from_slice(&0x80u32.to_le_bytes());
+        sb[336..340].copy_from_slice(&1u32.to_le_bytes());
+        assert!(compact_geometry(&sb, 409600).is_err());
+    }
+
     #[test]
     fn diagnostic_capture_keeps_bounded_head_and_tail() {
         let mut bytes = vec![b'x'; 100000];
