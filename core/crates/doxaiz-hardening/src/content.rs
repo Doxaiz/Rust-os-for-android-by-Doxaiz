@@ -14,7 +14,13 @@ fn word(data: &[u8], index: usize) -> u32 {
 fn short(data: &[u8], index: usize) -> u16 {
     u16::from_le_bytes(data[index..index+2].try_into().unwrap())
 }
+#[cfg(test)]
 fn regular_inodes(image: &Path) -> Result<BTreeMap<u32, u64>, String> {
+    Ok(scan_inodes(image)?.0)
+}
+
+type InodeScan = (BTreeMap<u32, u64>, BTreeMap<u32, Vec<u8>>);
+fn scan_inodes(image: &Path) -> Result<InodeScan, String> {
     let mut file = File::open(image).map_err(|e| e.to_string())?;
     let sb = at(&mut file, 1024, 1024)?;
     if short(&sb, 56) != 0xef53 || word(&sb, 24) != 2 { return Err("4096-byte ext4 required".into()); }
@@ -31,6 +37,7 @@ fn regular_inodes(image: &Path) -> Result<BTreeMap<u32, u64>, String> {
     let desc_size = if incompatible & 0x80 != 0 { short(&sb, 254) as u64 } else { 32 };
     if ![32, 64].contains(&desc_size) { return Err("unsupported descriptor size".into()); }
     let mut result = BTreeMap::new();
+    let mut metadata = BTreeMap::new();
     for group in 0..inodes.div_ceil(per_group) {
         let desc = at(&mut file, 4096 + group as u64 * desc_size, desc_size as usize)?;
         if short(&desc, 18) & 1 != 0 { continue; } // INODE_UNINIT: no allocated inodes
@@ -43,8 +50,12 @@ fn regular_inodes(image: &Path) -> Result<BTreeMap<u32, u64>, String> {
             if bitmap[local as usize / 8] & (1 << (local % 8)) == 0 { continue; }
             let inode = at(&mut file, table_block * 4096 + local as u64 * inode_size, inode_size as usize)?;
             let mode = short(&inode, 0);
-            if mode & 0xf000 != 0x8000 { continue; }
             let number = group * per_group + local + 1;
+            // Root inode 2 is user-visible even though it is reserved.
+            if number == 2 || number >= 11 {
+                metadata.insert(number, semantic_inode_fields(&inode)?);
+            }
+            if mode & 0xf000 != 0x8000 { continue; }
             // Reserved resize inode holds filesystem layout metadata, not a
             // user regular file. It changes when the filesystem grows.
             if number < 11 { continue; }
@@ -58,7 +69,32 @@ fn regular_inodes(image: &Path) -> Result<BTreeMap<u32, u64>, String> {
     if result.len() > 10000 || bytes > 4 * 1024 * 1024 * 1024 {
         return Err("regular content audit exceeds file/disk bound".into());
     }
-    Ok(result)
+    Ok((result, metadata))
+}
+
+// Explicit field selection, NOT raw-inode equality: physical extents, block
+// count, checksum, xattr block locations and directory sizes can change.
+fn semantic_inode_fields(inode: &[u8]) -> Result<Vec<u8>, String> {
+    if inode.len() < 128 { return Err("short inode".into()); }
+    let mode = short(inode, 0) & 0xf000;
+    let mut fields = Vec::new();
+    for (start, end) in [(0,4), (8,28), (100,104), (120,124)] {
+        fields.extend_from_slice(&inode[start..end]);
+    }
+    if mode != 0x4000 { // directory byte sizes can change during reindexing
+        fields.extend_from_slice(&inode[4..8]);
+        fields.extend_from_slice(&inode[108..112]);
+    }
+    if inode.len() >= 160 {
+        let extra = short(inode, 128) as usize;
+        if extra > inode.len() - 128 { return Err("invalid extra inode size".into()); }
+        // Timestamp precision, birth time, high version, project identifier
+        // only when declared present, not padding interpreted as metadata.
+        for (start, end) in [(132,136), (136,140), (140,144), (144,148), (148,152), (152,156), (156,160)] {
+            if end <= 128 + extra { fields.extend_from_slice(&inode[start..end]); }
+        }
+    }
+    Ok(fields)
 }
 
 fn equal_streams(mut a: impl Read, mut b: impl Read) -> Result<bool, String> {
@@ -83,8 +119,13 @@ fn equal_streams(mut a: impl Read, mut b: impl Read) -> Result<bool, String> {
 }
 
 pub(crate) fn compare(before: &Path, after: &Path, root: &Path) -> Result<String, String> {
-    let baseline = regular_inodes(before)?;
-    if baseline != regular_inodes(after)? { return Err("allocated regular inode identities/sizes changed".into()); }
+    let (baseline, before_metadata) = scan_inodes(before)?;
+    let (after_regular, after_metadata) = scan_inodes(after)?;
+    if before_metadata != after_metadata {
+        return Err("allocated inode core semantic metadata changed".into());
+    }
+    let metadata_count = before_metadata.len();
+    if baseline != after_regular { return Err("allocated regular inode identities/sizes changed".into()); }
     let dump_root = root.join("content-dumps");
     fs::create_dir(&dump_root).map_err(|e| e.to_string())?;
     let result = (|| {
@@ -118,7 +159,7 @@ pub(crate) fn compare(before: &Path, after: &Path, root: &Path) -> Result<String
             }
             bytes += size;
         }
-        Ok(format!("regular_files_compared={}\nlogical_bytes_compared={bytes}\nregular_file_bytes_equal=true\nreserved_inodes_excluded=1-10\ndirectories_symlinks_special_files_verified=false\nall_metadata_xattrs_verified=false\n", baseline.len()))
+        Ok(format!("regular_files_compared={}\nlogical_bytes_compared={bytes}\nregular_file_bytes_equal=true\ncore_inode_metadata_compared={metadata_count}\ncore_inode_metadata_equal=true\ndirectory_sizes_and_physical_layout_excluded=true\nreserved_inodes_excluded=1-10\ndirectories_symlinks_special_files_verified=false\nall_metadata_xattrs_verified=false\n", baseline.len()))
     })();
     fs::remove_dir_all(&dump_root).map_err(|e| e.to_string())?;
     result
@@ -136,6 +177,23 @@ mod tests {
         assert!(!equal_streams(&data[..], &changed[..]).unwrap());
         assert!(equal_streams(&b""[..], &b""[..]).unwrap());
     }
+    #[test]
+    fn metadata_selection_detects_permissions_owner_links_but_not_physical_extents() {
+        let mut inode = vec![0u8; 256];
+        inode[..2].copy_from_slice(&0x81a4u16.to_le_bytes());
+        inode[128..130].copy_from_slice(&32u16.to_le_bytes());
+        let baseline = semantic_inode_fields(&inode).unwrap();
+        for offset in [0, 2, 8, 12, 16, 20, 24, 26, 100, 120, 122, 132, 144, 156] {
+            let mut changed = inode.clone(); changed[offset] ^= 1;
+            assert_ne!(baseline, semantic_inode_fields(&changed).unwrap(), "field {offset}");
+        }
+        for offset in [28, 40, 104, 124] {
+            let mut changed = inode.clone(); changed[offset] ^= 1;
+            assert_eq!(baseline, semantic_inode_fields(&changed).unwrap(), "layout {offset}");
+        }
+        assert!(semantic_inode_fields(&inode[..100]).is_err());
+    }
+
     #[test]
     fn endian_fields_are_explicit() {
         assert_eq!(short(&[1,2,3,4], 0), 513);
