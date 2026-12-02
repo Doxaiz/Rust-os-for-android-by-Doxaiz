@@ -87,6 +87,10 @@ fn scan_inodes(image: &Path) -> Result<InodeScan, String> {
         }
     }
     if result.is_empty() { return Err("no regular files found".into()); }
+    let directory_bytes: u64 = directories.values().sum();
+    if directories.len() > 10000 || directory_bytes > 512 * 1024 * 1024 {
+        return Err("directory audit exceeds disk bound".into());
+    }
     let bytes: u64 = result.values().sum();
     if result.len() > 10000 || bytes > 4 * 1024 * 1024 * 1024 {
         return Err("regular content audit exceeds file/disk bound".into());
@@ -229,7 +233,7 @@ pub(crate) fn compare(before: &Path, after: &Path, root: &Path) -> Result<String
             entries += maps[0].len();
         }
         let directories = before_dirs.len();
-        Ok(format!("regular_files_compared={}\nlogical_bytes_compared={bytes}\nregular_file_bytes_equal=true\ncore_inode_metadata_compared={metadata_count}\ncore_inode_metadata_equal=true\ndirectories_compared={directories}\ndirectory_entries_compared={entries}\ndirectory_name_inode_type_equal=true\nfast_symlink_targets_compared={symlinks}\nnonfast_symlinks_refused=true\ndirectory_sizes_and_physical_layout_excluded=true\nregular_content_reserved_inodes_excluded=1-10\nmetadata_reserved_inodes_excluded=1,3-10\ndirectories_symlinks_special_files_verified=false\nall_metadata_xattrs_verified=false\n", baseline.len()))
+        Ok(format!("regular_files_compared={}\nlogical_bytes_compared={bytes}\nregular_file_bytes_equal=true\ncore_inode_metadata_compared={metadata_count}\ncore_inode_metadata_equal=true\ndirectories_compared={directories}\ndirectory_entries_compared={entries}\ndirectory_name_inode_type_equal=true\nfast_symlink_targets_compared={symlinks}\nnonfast_symlinks_refused=true\ndirectory_sizes_and_physical_layout_excluded=true\nregular_content_reserved_inodes_excluded=1-10\nmetadata_reserved_inodes_excluded=1,3-10\nfull_inode_and_xattr_semantics_verified=false\nall_metadata_xattrs_verified=false\n", baseline.len()))
     })();
     fs::remove_dir_all(&dump_root).map_err(|e| e.to_string())?;
     result

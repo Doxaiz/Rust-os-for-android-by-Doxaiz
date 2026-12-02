@@ -201,3 +201,27 @@ Rust scanner расширен: помимо полного обычного фа
 Unit tests проверяют обнаружение изменений mode/UID/GID/link count/times/generation/project ID и исключение выбранных физических полей. Код проверяет declared extra inode size, чтобы не считать padding реальными полями. Новая проверка — дополнительный gate, не замена content audit и не разрешение hardening/flash.
 
 [Точное evidence](evidence/inode-metadata-46813271766.json). В отчёте данного прогона старое поле `reserved_inodes_excluded=1-10` относится к **regular content audit**; metadata проверка дополнительно включает root inode 2. В последующем коде эти два scope подписаны раздельно. Копия удалена, защитные замены не применены; готовность **25–30%**.
+
+## Directory topology и fast symlink targets: реальный PASS
+
+Rust audit дополнен сравнением directory entry maps: для каждого выделенного каталога host debugfs выгружает содержимое **по numeric inode**, после чего Rust разбирает ext4_dir_entry_2 поблочно и сравнивает `raw filename bytes → (inode, file_type)`. Порядок записей/padding/htree размещение не считаются именами. Проверяются record bounds, alignment, допустимый type/name, отсутствие duplicate names, наличие `.`/`..`. Поддержка требует ext4 filetype feature; неизвестные layout не угадываются. Directory dump обязан иметь точный размер inode, хотя сам размер каталога может измениться при reindex.
+
+Кроме того, scanner сравнивает inline target bytes всех fast symlink. Non-fast symlinks пока приводят к отказу, а не пропускаются. Для special block/char inode добавлена сверка device encoding, но **в данном кандидате таких inode среди проверенных не оказалось**: 5474 regular + 765 directory + 426 symlink = 6665. Это не реальный тест positive-path device-node handling.
+
+[Run **46816579461**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/46816579461), source 1c44667, **SUCCESS**:
+
+| Проверка исходник → нормализованная копия | Результат |
+| --- | --- |
+| Каталоги | **765**, карты имён/inode/type равны |
+| Directory entries, включая `.`/`..` | **8194**, равны |
+| Fast symlink targets | **426**, равны |
+| Regular contents | **5474 / 2033029986 bytes**, равны |
+| Core inode metadata | **6665**, равны |
+| resize/unshare/final read-only fsck | exit **0 / 0 / 0** |
+| Original SHA | неизменен |
+
+Это также проверяет сохранность name→inode связей hardlink в пределах выделенных каталогов, в дополнение к link counts. Не является независимым доказательством достижимости каждого inode из root или полной исправности исходного дерева — сравнивается сохранность до/после, fsck остаётся отдельным gate.
+
+[Evidence](evidence/directory-topology-46816579461.json). [Full CI 46816579569](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/46816579569) SUCCESS с synthetic directory tests (смена inode, битые record lengths, slash in name, truncated block). В API отчёте прежний агрегат `directories_symlinks_special_files_verified=false` не отменяет новые точные поля: он означал отсутствие полной проверки всех связанных semantics. В последующем коде переименован в `full_inode_and_xattr_semantics_verified=false` во избежание неоднозначности; directory dump budget дополнительно ограничен 512 MiB.
+
+**Следующий незакрытый gate:** полные значения xattrs (включая SELinux и capabilities), а также оставшиеся semantic flags inode. Без этого не утверждается сохранность всех metadata. Защитные замены пока не применены, копия/dumps удалены, boot/AVB/vendor/partition fit не проверены. Готовность **25–30%**.

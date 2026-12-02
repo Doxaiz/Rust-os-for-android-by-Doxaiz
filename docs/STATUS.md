@@ -24,6 +24,8 @@ Read-only unshare feasibility: run 46178504921 записал диагности
 
 **Core inode metadata:** run 46813271766 SUCCESS — выбранные семантические поля **6665 inode** (включая root, каталоги, симлинки, special) совпали; content 5474 файлов также совпал. Это не directory/hardlink topology, symlink targets, все flags/xattrs. [Evidence](evidence/inode-metadata-46813271766.json), [границы](READY-BASE-SECURITY.md). Hardening/boot не выполнены; **25–30%**.
 
+**Directory/symlink preservation:** run 46816579461 SUCCESS — карты имён/inode/type **765 каталогов / 8194 entries** и цели **426 fast symlink** совпали. Повторно совпали regular contents/core metadata; исходник неизменен. [Evidence](evidence/directory-topology-46816579461.json). Полные xattrs/остальные flags ещё не сверены; hardening/boot отсутствуют, **25–30%**.
+
 ## Три уровня готовности
 
 | Уровень | Состояние | Пояснение |
