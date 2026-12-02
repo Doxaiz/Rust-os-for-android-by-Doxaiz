@@ -225,3 +225,34 @@ Rust audit дополнен сравнением directory entry maps: для к
 [Evidence](evidence/directory-topology-46816579461.json). [Full CI 46816579569](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/46816579569) SUCCESS с synthetic directory tests (смена inode, битые record lengths, slash in name, truncated block). В API отчёте прежний агрегат `directories_symlinks_special_files_verified=false` не отменяет новые точные поля: он означал отсутствие полной проверки всех связанных semantics. В последующем коде переименован в `full_inode_and_xattr_semantics_verified=false` во избежание неоднозначности; directory dump budget дополнительно ограничен 512 MiB.
 
 **Следующий незакрытый gate:** полные значения xattrs (включая SELinux и capabilities), а также оставшиеся semantic flags inode. Без этого не утверждается сохранность всех metadata. Защитные замены пока не применены, копия/dumps удалены, boot/AVB/vendor/partition fit не проверены. Готовность **25–30%**.
+
+## Первая успешная правка реальной disposable копии — НЕ boot/release
+
+**Текущий результат заменяет прежнее «замены ещё не применены» только для одноразового host-эксперимента.** В финальный образ/пакет для установки ничего не выпущено. Security blocker исходного prebuilt не снимается одним offline patch.
+
+### Сначала — все xattr значения и оставшиеся inode flags
+
+Dependency-free Rust `xattrs.rs` разбирает inline и single-block external ext4 xattrs, сопоставляя полные бинарные `(namespace index, name bytes, value bytes)`, а не только список имён/размеров. Physical value offsets/hashes/checksums не считаются значением. Проверяются границы, termination, duplicate keys и overlaps. EA_INODE и неподдержанные storage layouts приводят к отказу. После разбора значения канонизируются для сравнения независимо от физического порядка. Проверка охватывает в том числе SELinux/capability атрибуты, если они присутствуют; это проверка сохранности, не правильности политики безопасности Android.
+
+Все inode flags также сравниваются, кроме EXTENTS как признака физического mapping и INDEX **только у каталогов**: последний может меняться при reindex. Исключение physical flags не означает разрешение на неизвестные data layouts: отдельные feature/layout guards остаются.
+
+Реальный run **46860297080** на e90cd46 SUCCESS: **6667 xattr namespace/name/value** совпали, semantic flags равны, все предыдущие content/directory/symlink/core metadata checks повторно прошли. Full CI **46860297094** SUCCESS. Synthetic tests покрывают inline-relative и external absolute offsets, binary values, canonical order, duplicate keys, EA_INODE, bounds и entry/value overlap refusal; это не fuzz/security certification.
+
+### Затем — две inert замены на новой копии нормализованного baseline
+
+[Run **46860979175**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/46860979175), source c52ae69, **SUCCESS**. [Full CI 46860993273](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/46860993273) также SUCCESS.
+
+Pipeline: pinned original → новая 4 GiB normalization копия → unshare/fsck → все сохранностные проверки → hash нового baseline → **ещё одна новая copy** → freshly planned mappings → две fixed-length padded замены → debugfs readback → fsck → полный byte diff с baseline.
+
+- `/system/etc/init/phh-remotectl.rc`: в замене нет service/property actions TCP ADB/remote service.
+- `/system/bin/phh-remotectl.sh`: inert script с `exit 1`, без reverse SSH команды.
+- **439 изменённых байт**, все строго внутри двух заново определённых файловых диапазонов.
+- **Весь остальной 4 GiB image побайтово совпал** с нормализованным baseline: inode/xattr/directory bytes не менялись на patch-этапе.
+- inode stat до/после совпал; filesystem-level `debugfs cat` вернул точные expected padded bytes; `e2fsck -f -n` после правки exit **0**.
+- original raw SHA не изменён. Нормализованная и patched копии **удалены**; retained только маленькие отчёты.
+
+[Точное evidence и SHA](evidence/image-patch-46860979175.json). SHA копий описывают этот конкретный run, не гарантируют bit-reproducibility будущего normalization. Внешний CLI `doxaiz-experiment-image` всё ещё принимает только оригинальный pinned SHA и отказывает shared_blocks; приватный helper доступен pipeline только после нормализации и проверок. Ни arbitrary caller-provided hash, ни обход исходного guard через CLI не добавлены.
+
+**Границы результата:** это первая подтверждённая offline-интеграция двух защитных замен в копию реального firmware image. Это не загрузка Android, не доказательство отсутствия иных remote/debug путей, не проверка ADB/SELinux/AVB в runtime, не полный независимый ext4 audit. General report поля `all_files_metadata_verified=false` / `full_inode_and_xattr_semantics_verified=false` намеренно остаются false: reserved metadata inode, физическое размещение и directory sizes исключены; internal checksums/layout не превращаются в проверку всей семантики. Точные положительные checks перечислены отдельно.
+
+**Следующий этап:** уменьшить disposable копию после unshare, измерить реальный минимальный размер и снова выполнить сохранностные и patch checks; 4 GiB нельзя считать fitting Redmi 9A. Затем нужны AVB/vendor/boot проверки. Launcher не переписывался и ещё не интегрирован в этот image. Готовность пока **25–30%**, без обещания ускорения.

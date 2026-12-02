@@ -77,6 +77,24 @@ mod tests {
         }
     }
     #[test]
+    fn external_header_layout_and_canonical_key_order() {
+        let inline = sample(0);
+        let mut external = vec![0u8; 4096];
+        external[..4].copy_from_slice(&0xea020000u32.to_le_bytes());
+        external[8..12].copy_from_slice(&1u32.to_le_bytes());
+        external[32..56].copy_from_slice(&inline[4..28]);
+        external[100..104].copy_from_slice(b"ctx\0");
+        let mut attrs = Attributes::new();
+        parse(&external, 32, 0, &mut attrs).unwrap();
+        assert_eq!(attrs[&(6, b"selinux".to_vec())], b"ctx\0");
+        attrs.insert((6, b"capability".to_vec()), vec![0, 255, 0]);
+        let reverse: Attributes = attrs.iter().rev().map(|(k,v)| (k.clone(), v.clone())).collect();
+        let (mut a, mut b) = (Vec::new(), Vec::new());
+        append_canonical(&attrs, &mut a); append_canonical(&reverse, &mut b);
+        assert_eq!(a, b);
+    }
+
+    #[test]
     fn invalid_values_and_duplicates_are_refused() {
         let mut attrs = Attributes::new(); let data = sample(0);
         parse(&data, 4, 0, &mut attrs).unwrap();
