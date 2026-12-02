@@ -227,6 +227,8 @@ pub fn unshare_feasibility(input: &Path, output: &Path) -> Result<(), String> {
 pub fn normalize_experiment(input: &Path, output: &Path) -> Result<(), String> {
     // Reuse the full source/path/SHA guard and record the original dry run.
     unshare_feasibility(input, output)?;
+    let avb_source = crate::avb::inspect(input)?;
+    write_probe_file(&output.join("avb-original.txt"), avb_source.as_bytes())?;
     let name = input.to_str().ok_or("UTF-8 input path required")?;
     let target = output.join("UNBOOTED-NOT-FOR-FLASH.img");
     let target_str = target.to_str().ok_or("UTF-8 output path required")?;
@@ -270,15 +272,21 @@ pub fn normalize_experiment(input: &Path, output: &Path) -> Result<(), String> {
         }
         let audit = crate::content::compare(input, &target, output)?;
         write_probe_file(&output.join("content-comparison.txt"), audit.as_bytes())?;
+        let avb_compact = crate::avb::inspect(&target)?;
+        write_probe_file(&output.join("avb-compact.txt"), avb_compact.as_bytes())?;
         let hash = sha(target_str)?;
         let patched_dir = output.join("patched");
         let patch_result = data_only_copy(&target, &patched_dir, &hash);
         // Always remove any partial/complete unbooted patch copy as well.
         let patched_image = patched_dir.join("UNBOOTED-NOT-FOR-FLASH.img");
+        let avb_patched = if patch_result.is_ok() {
+            crate::avb::inspect(&patched_image)
+        } else { Ok("patch_failed=true\n".to_owned()) };
         if fs::symlink_metadata(&patched_image).is_ok() {
             fs::remove_file(&patched_image).map_err(|e| e.to_string())?;
         }
         patch_result?;
+        write_probe_file(&output.join("avb-patched.txt"), avb_patched?.as_bytes())?;
         let patch_report = fs::read(patched_dir.join("result.txt")).map_err(|e| e.to_string())?;
         write_probe_file(&output.join("patch-experiment.txt"), &patch_report)?;
         Ok(hash)

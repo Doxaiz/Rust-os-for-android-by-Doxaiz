@@ -123,6 +123,7 @@ jobs:
               'resize': ['resize.stdout.txt', 'resize.stderr.txt', 'shrink.stdout.txt', 'shrink.stderr.txt', 'shrink.exit.txt'],
               'unshare': ['unshare.stdout.txt', 'unshare.stderr.txt'],
               'fsck': ['final-fsck.stdout.txt', 'final-fsck.stderr.txt'],
+              'avb': ['avb-original.txt', 'avb-compact.txt', 'avb-patched.txt'],
               'reviewed-file-metadata': [p.name for p in sorted(root.glob('file-*.txt'))],
           }
           for group, names in groups.items():
