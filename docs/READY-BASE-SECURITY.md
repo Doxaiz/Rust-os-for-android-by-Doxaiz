@@ -256,3 +256,34 @@ Pipeline: pinned original → новая 4 GiB normalization копия → unsh
 **Границы результата:** это первая подтверждённая offline-интеграция двух защитных замен в копию реального firmware image. Это не загрузка Android, не доказательство отсутствия иных remote/debug путей, не проверка ADB/SELinux/AVB в runtime, не полный независимый ext4 audit. General report поля `all_files_metadata_verified=false` / `full_inode_and_xattr_semantics_verified=false` намеренно остаются false: reserved metadata inode, физическое размещение и directory sizes исключены; internal checksums/layout не превращаются в проверку всей семантики. Точные положительные checks перечислены отдельно.
 
 **Следующий этап:** уменьшить disposable копию после unshare, измерить реальный минимальный размер и снова выполнить сохранностные и patch checks; 4 GiB нельзя считать fitting Redmi 9A. Затем нужны AVB/vendor/boot проверки. Launcher не переписывался и ещё не интегрирован в этот image. Готовность пока **25–30%**, без обещания ускорения.
+
+## Уменьшение после unshare: проверенный host image 2055127040 bytes
+
+[Run **46867424515**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/46867424515), source 34377c7, **SUCCESS**. Pipeline дополнен `resize2fs -M` **на disposable regular host file**, после unshare и read-only fsck. Не используется `-f`, mount/device resize или изменение partition table. После minimize снова выполнены fsck, все сохранностные проверки, новый mapping двух файлов, patch/readback и полный image byte diff.
+
+| Величина | Bytes | Значение |
+| --- | ---: | --- |
+| Оригинальная GSI с shared_blocks | 1815896064 | ~1.691 GiB |
+| Временное увеличение для unshare | 4294967296 | 4 GiB, лабораторный запас |
+| Результат `resize2fs -M` без shared_blocks | **2055127040** | **~1.914 GiB**, 501740 × 4096 |
+| Разница с оригиналом | **+239230976** | **+228.148 MiB / +13.17%** |
+
+**Уменьшение относится к искусственной 4 GiB копии, не к оригинальному ROM.** Не заявляется уменьшение RAM, ускорение Android или освобождение storage телефона: без shared blocks преобразованный image больше исходного. `resize2fs -M` нашёл такой размер, но математическая минимальность для всех возможных pack/layout не доказана.
+
+Rust дополнительно проверяет ext4 magic, block size, block count (с high word при 64bit feature), точное совпадение filesystem length и host file length, отсутствие пустого/неуменьшенного/обрезанного/с trailing bytes результата. Unit tests покрывают geometry/truncation/trailer/high-block rejection. Исходный raw SHA до/после совпал.
+
+Повторные проверки **после minimize**:
+
+- regular-file bytes: 5474 / 2033029986, равны;
+- core metadata: 6665 inode, xattrs: 6667 значений, проверяемые flags равны;
+- directory maps: 765 / 8194 entries, symlink targets: 426, равны;
+- две inert remote-support замены: **439 changed bytes**, вне двух freshly planned file ranges ни одного изменения относительно compacted baseline;
+- stat/readback/fsck после patch PASS, `e2fsck -f -n` exit **0**;
+- compacted и patched host file имеют один размер: данные padded внутри прежних inode, size не меняется;
+- исходник нетронут, copies/dumps удалены; installable artifact не публиковался.
+
+[Evidence с точными SHA/API notices](evidence/minimize-image-46867424515.json). [Full CI 46867424237](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/46867424237) SUCCESS, включая Rust geometry tests.
+
+Теперь **4 GiB больше не обязательный размер результата** данного лабораторного пути: есть проверенный compacted+patched вариант ~1.914 GiB. Но size partition пользователя не получен и partition fit не подтверждён; размер исходного файла GSI не равен размеру system partition. Нельзя автоматически выбирать shrink/расширение раздела по этой таблице.
+
+**Следующие gates:** определить AVB/footer/signature policy кандидата и допустимый способ запуска/доставки, не выдавая отсутствие footer за отключение verified boot на устройстве; совместимость kernel/vendor и реальная загрузка остаются непроверенными. 2GB RAM и broad GSI compatibility не доказываются размером ext4. Готовность **25–30%**, runtime/performance claims отсутствуют.

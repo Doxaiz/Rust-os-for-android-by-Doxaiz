@@ -25,7 +25,7 @@ Android-база (LineageOS/AOSP slim) · low-RAM профиль в духе And
 
 **Оценка готовности прошивки: ~25–30% (субъективная).** Релизный Launcher успешно установлен и открыт как HOME на Android Emulator API 29 / x86_64 / 2 ГБ RAM. [CI-доказательство и ограничения](docs/EMULATOR-RESULT.md). Это не загрузка DoxaizOS и не подтверждение работы на Redmi 9A; прошивочного образа пока нет.
 
-**Новый firmware-эксперимент:** две remote-support замены реально применены к одноразовой нормализованной копии prebuilt GSI; полный image diff подтвердил только 439 changed bytes в двух файлах, readback/fsck PASS. Копия удалена, не загружалась, 4 GiB laboratory size не проверен на partition fit. [Evidence и границы](docs/evidence/image-patch-46860979175.json), [подробности](docs/READY-BASE-SECURITY.md). Финального образа для установки по-прежнему нет.
+**Новый firmware-эксперимент:** unshare → уменьшение ext4 → две remote-support замены реально выполнены на disposable prebuilt copy. Результат **2055127040 bytes (~1.914 GiB)**, на ~228 MiB больше исходного shared_blocks image, а не меньше. Сохранность content/metadata/xattrs/topology проверена; patch full-image diff — только 439 changed bytes в двух файлах, readback/fsck PASS. Копии удалены, boot/partition fit не проверены. [Evidence](docs/evidence/minimize-image-46867424515.json), [подробности](docs/READY-BASE-SECURITY.md). Финального образа для установки нет.
 
 
 Проверка собственной ОС: [лаборатория и критерии приёмки](docs/FIRMWARE-LAB.md). Проверка приложения не увеличивает оценку готовности прошивки.

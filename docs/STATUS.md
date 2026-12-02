@@ -4,7 +4,9 @@
 
 ## Последний подтверждённый результат
 
-**46860979175 SUCCESS: первая реальная offline-правка disposable копии прошивки на Rust.** После unshare и сохранностных checks (5474 regular files, 6665 inode, 6667 xattrs, 765 directories/8194 entries, 426 symlinks) две remote-support замены применены к новой копии normalized baseline. Полный image diff подтвердил: **439 changed bytes, только два файловых диапазона**. Stat/readback/fsck PASS. Исходник неизменен; обе 4 GiB копии удалены, финального installable image нет. [Evidence](evidence/image-patch-46860979175.json), [границы и следующие gates](READY-BASE-SECURITY.md). Boot/AVB/vendor/partition fit/runtime security/ускорение не проверены; **25–30%**.
+**46867424515 SUCCESS: уменьшенная и исправленная disposable копия image, 2055127040 bytes (~1.914 GiB).** Rust pipeline: grow/unshare → `resize2fs -M` → fsck → preservation checks → две inert remote-support замены в новой compacted copy → readback/fsck/full byte diff. Проверки: 5474 regular files, 6665 inode, 6667 xattrs, 765 directories/8194 entries, 426 symlinks. После правки **439 changed bytes только в двух ranges**, остальной compacted baseline неизменен.
+
+Результат на **239230976 bytes больше исходного** shared_blocks image; это не «похудение ROM» и не экономия RAM. 4 GiB использованы только как временный запас для unshare. Source SHA неизменен; копии удалены, финального installable image нет. [Evidence](evidence/minimize-image-46867424515.json), [границы](READY-BASE-SECURITY.md). Boot/AVB/vendor/partition fit/runtime security/ускорение не проверены; **25–30%**.
 
 ## Актуальный маршрут и история проверок
 
