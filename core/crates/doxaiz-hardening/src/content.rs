@@ -19,7 +19,7 @@ fn regular_inodes(image: &Path) -> Result<BTreeMap<u32, u64>, String> {
     Ok(scan_inodes(image)?.0)
 }
 
-type InodeScan = (BTreeMap<u32, u64>, BTreeMap<u32, Vec<u8>>, BTreeMap<u32, u64>, usize);
+type InodeScan = (BTreeMap<u32, u64>, BTreeMap<u32, Vec<u8>>, BTreeMap<u32, u64>, usize, usize);
 fn scan_inodes(image: &Path) -> Result<InodeScan, String> {
     let mut file = File::open(image).map_err(|e| e.to_string())?;
     let sb = at(&mut file, 1024, 1024)?;
@@ -30,7 +30,7 @@ fn scan_inodes(image: &Path) -> Result<InodeScan, String> {
     let incompatible = word(&sb, 96);
     // meta_bg changes descriptor placement; inline/encrypted data are not
     // supported by this audit. Fail rather than silently omit files.
-    if incompatible & 2 == 0 || incompatible & (0x10 | 0x8000 | 0x10000) != 0 { return Err("unsupported ext4 layout/data feature".into()); }
+    if incompatible & 2 == 0 || incompatible & (0x10 | 0x400 | 0x8000 | 0x10000) != 0 { return Err("unsupported ext4 layout/data feature".into()); }
     if inodes == 0 || inodes > 100000 || per_group == 0 || inode_size < 128 || inode_size > 4096 {
         return Err("unsupported inode geometry".into());
     }
@@ -40,6 +40,7 @@ fn scan_inodes(image: &Path) -> Result<InodeScan, String> {
     let mut metadata = BTreeMap::new();
     let mut directories = BTreeMap::new();
     let mut symlinks = 0;
+    let mut xattr_count = 0;
     for group in 0..inodes.div_ceil(per_group) {
         let desc = at(&mut file, 4096 + group as u64 * desc_size, desc_size as usize)?;
         if short(&desc, 18) & 1 != 0 { continue; } // INODE_UNINIT: no allocated inodes
@@ -56,6 +57,32 @@ fn scan_inodes(image: &Path) -> Result<InodeScan, String> {
             // Root inode 2 is user-visible even though it is reserved.
             if number == 2 || number >= 11 {
                 let mut fields = semantic_inode_fields(&inode)?;
+                // EXTENTS and INDEX are physical layout; every other flag is
+                // compared. INDEX is excluded ONLY for directory inodes.
+                let mask = if mode & 0xf000 == 0x4000 { !0x81000u32 } else { !0x80000u32 };
+                fields.extend_from_slice(&(word(&inode, 32) & mask).to_le_bytes());
+                let mut attrs = crate::xattrs::Attributes::new();
+                if inode.len() > 128 {
+                    let extra = short(&inode, 128) as usize;
+                    if extra != 0 {
+                        let header = 128 + extra;
+                        if header + 4 > inode.len() { return Err("invalid inline xattr header bounds".into()); }
+                        let magic = word(&inode, header);
+                        if magic == 0xea020000 {
+                            crate::xattrs::parse(&inode, header+4, header+4, &mut attrs)?;
+                        } else if magic != 0 { return Err("unknown inline xattr magic".into()); }
+                    }
+                }
+                let block = word(&inode, 104) as u64 | ((short(&inode, 118) as u64) << 32);
+                if block != 0 {
+                    let external = at(&mut file, block * 4096, 4096)?;
+                    if word(&external, 0) != 0xea020000 || word(&external, 8) != 1 {
+                        return Err("unsupported external xattr header".into());
+                    }
+                    crate::xattrs::parse(&external, 32, 0, &mut attrs)?;
+                }
+                xattr_count += attrs.len();
+                crate::xattrs::append_canonical(&attrs, &mut fields);
                 if mode & 0xf000 == 0x4000 {
                     let size = word(&inode, 4) as u64;
                     if size == 0 || size > 16 * 1024 * 1024 || size % 4096 != 0 {
@@ -95,7 +122,7 @@ fn scan_inodes(image: &Path) -> Result<InodeScan, String> {
     if result.len() > 10000 || bytes > 4 * 1024 * 1024 * 1024 {
         return Err("regular content audit exceeds file/disk bound".into());
     }
-    Ok((result, metadata, directories, symlinks))
+    Ok((result, metadata, directories, symlinks, xattr_count))
 }
 
 // Explicit field selection, NOT raw-inode equality: physical extents, block
@@ -177,12 +204,12 @@ fn equal_streams(mut a: impl Read, mut b: impl Read) -> Result<bool, String> {
 }
 
 pub(crate) fn compare(before: &Path, after: &Path, root: &Path) -> Result<String, String> {
-    let (baseline, before_metadata, before_dirs, symlinks) = scan_inodes(before)?;
-    let (after_regular, after_metadata, after_dirs, after_symlinks) = scan_inodes(after)?;
+    let (baseline, before_metadata, before_dirs, symlinks, xattr_count) = scan_inodes(before)?;
+    let (after_regular, after_metadata, after_dirs, after_symlinks, after_xattr_count) = scan_inodes(after)?;
     if before_dirs.keys().ne(after_dirs.keys()) || symlinks != after_symlinks {
         return Err("directory/symlink inode sets changed".into());
     }
-    if before_metadata != after_metadata {
+    if before_metadata != after_metadata || xattr_count != after_xattr_count {
         return Err("allocated inode core semantic metadata changed".into());
     }
     let metadata_count = before_metadata.len();
@@ -233,7 +260,7 @@ pub(crate) fn compare(before: &Path, after: &Path, root: &Path) -> Result<String
             entries += maps[0].len();
         }
         let directories = before_dirs.len();
-        Ok(format!("regular_files_compared={}\nlogical_bytes_compared={bytes}\nregular_file_bytes_equal=true\ncore_inode_metadata_compared={metadata_count}\ncore_inode_metadata_equal=true\ndirectories_compared={directories}\ndirectory_entries_compared={entries}\ndirectory_name_inode_type_equal=true\nfast_symlink_targets_compared={symlinks}\nnonfast_symlinks_refused=true\ndirectory_sizes_and_physical_layout_excluded=true\nregular_content_reserved_inodes_excluded=1-10\nmetadata_reserved_inodes_excluded=1,3-10\nfull_inode_and_xattr_semantics_verified=false\nall_metadata_xattrs_verified=false\n", baseline.len()))
+        Ok(format!("regular_files_compared={}\nlogical_bytes_compared={bytes}\nregular_file_bytes_equal=true\ncore_inode_metadata_compared={metadata_count}\ncore_inode_metadata_equal=true\nxattr_values_compared={xattr_count}\nxattr_namespace_name_value_equal=true\nsemantic_inode_flags_equal=true\nphysical_extents_and_directory_index_flags_excluded=true\ndirectories_compared={directories}\ndirectory_entries_compared={entries}\ndirectory_name_inode_type_equal=true\nfast_symlink_targets_compared={symlinks}\nnonfast_symlinks_refused=true\ndirectory_sizes_and_physical_layout_excluded=true\nregular_content_reserved_inodes_excluded=1-10\nmetadata_reserved_inodes_excluded=1,3-10\nfull_inode_and_xattr_semantics_verified=false\nall_metadata_xattrs_verified=false\n", baseline.len()))
     })();
     fs::remove_dir_all(&dump_root).map_err(|e| e.to_string())?;
     result

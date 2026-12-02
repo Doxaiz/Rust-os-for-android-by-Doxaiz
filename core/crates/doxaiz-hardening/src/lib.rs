@@ -4,6 +4,7 @@
 
 pub mod image;
 mod content;
+mod xattrs;
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
