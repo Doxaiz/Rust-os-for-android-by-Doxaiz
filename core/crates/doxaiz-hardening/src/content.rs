@@ -159,7 +159,7 @@ pub(crate) fn compare(before: &Path, after: &Path, root: &Path) -> Result<String
             }
             bytes += size;
         }
-        Ok(format!("regular_files_compared={}\nlogical_bytes_compared={bytes}\nregular_file_bytes_equal=true\ncore_inode_metadata_compared={metadata_count}\ncore_inode_metadata_equal=true\ndirectory_sizes_and_physical_layout_excluded=true\nreserved_inodes_excluded=1-10\ndirectories_symlinks_special_files_verified=false\nall_metadata_xattrs_verified=false\n", baseline.len()))
+        Ok(format!("regular_files_compared={}\nlogical_bytes_compared={bytes}\nregular_file_bytes_equal=true\ncore_inode_metadata_compared={metadata_count}\ncore_inode_metadata_equal=true\ndirectory_sizes_and_physical_layout_excluded=true\nregular_content_reserved_inodes_excluded=1-10\nmetadata_reserved_inodes_excluded=1,3-10\ndirectories_symlinks_special_files_verified=false\nall_metadata_xattrs_verified=false\n", baseline.len()))
     })();
     fs::remove_dir_all(&dump_root).map_err(|e| e.to_string())?;
     result
@@ -192,6 +192,19 @@ mod tests {
             assert_eq!(baseline, semantic_inode_fields(&changed).unwrap(), "layout {offset}");
         }
         assert!(semantic_inode_fields(&inode[..100]).is_err());
+    }
+
+    #[test]
+    fn directory_size_is_layout_but_regular_size_is_semantic() {
+        let mut dir = vec![0u8; 128];
+        dir[..2].copy_from_slice(&0x41edu16.to_le_bytes());
+        let before = semantic_inode_fields(&dir).unwrap();
+        dir[4..8].copy_from_slice(&8192u32.to_le_bytes());
+        assert_eq!(before, semantic_inode_fields(&dir).unwrap());
+        dir[..2].copy_from_slice(&0x81edu16.to_le_bytes());
+        let before = semantic_inode_fields(&dir).unwrap();
+        dir[4..8].copy_from_slice(&4096u32.to_le_bytes());
+        assert_ne!(before, semantic_inode_fields(&dir).unwrap());
     }
 
     #[test]

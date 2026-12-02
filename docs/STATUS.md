@@ -22,6 +22,8 @@ Read-only unshare feasibility: run 46178504921 записал диагности
 
 **Расширенная проверка содержимого:** run 46180893633 SUCCESS — Rust сравнил inode identities/sizes и побайтово **5474 обычных файла / 2033029986 bytes** исходника и нормализованной копии. Различий нет; copy/dumps удалены. Directory entries/symlinks/special files/все metadata/xattrs пока не покрыты, hardening не применён. [Evidence](evidence/regular-content-46180893633.json). Это не полный manifest и не boot; **25–30%**.
 
+**Core inode metadata:** run 46813271766 SUCCESS — выбранные семантические поля **6665 inode** (включая root, каталоги, симлинки, special) совпали; content 5474 файлов также совпал. Это не directory/hardlink topology, symlink targets, все flags/xattrs. [Evidence](evidence/inode-metadata-46813271766.json), [границы](READY-BASE-SECURITY.md). Hardening/boot не выполнены; **25–30%**.
+
 ## Три уровня готовности
 
 | Уровень | Состояние | Пояснение |

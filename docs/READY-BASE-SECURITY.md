@@ -184,3 +184,20 @@ doxaiz-normalize-experiment --allow-unbooted-experiment PINNED_RAW_IMAGE NEW_REP
 **Это не полный filesystem manifest.** Все directory entries, symlinks, special files, hardlink topology и полные значения всех xattrs/metadata пока не сверены. Не предполагается, что fsck заменяет такую сверку. Старые offsets не становятся разрешёнными для редактора. Remote-support замены всё ещё не применены; security blocker/boot/AVB/vendor/partition fit/RAM остаются открыты. Прогресс — переход от двух content checks к проверке всего обычного файлового содержимого; готовность пока **25–30%**.
 
 Повторный реальный run **46181124046** на c3ff0d0 также SUCCESS: 5474/2033029986 bytes, equality=true. Full CI **46181124022** SUCCESS, включая новые synthetic allocation-bitmap tests (allocated vs unallocated, directory vs regular, reserved inode exclusion, unsupported meta_bg и truncated input refusal) и streaming comparison tests (изменение последнего байта/длины/пустой поток). Это тесты host-парсера, не Android boot. Repeat verdict добавлен в тот же evidence JSON.
+
+## Core inode metadata: 6665 выделенных inode сохранены
+
+Rust scanner расширен: помимо полного обычного файлового содержимого он сравнивает карты **число inode → выбранные семантические поля inode**. Включены root inode 2 и все выделенные inode ≥11; resize/прочие зарезервированные inode исключены. Проверка охватывает обычные файлы, каталоги, симлинки и специальные inode, но **не их полную семантику**.
+
+[Run **46813271766**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/46813271766), source 95a3f6f, SUCCESS:
+
+- **6665** inode: выбранные core metadata совпали до/после;
+- повторно совпали все **5474 обычных файла / 2033029986 bytes**;
+- source SHA неизменен, resize/unshare/final fsck exit 0;
+- [full CI 46813271795](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/46813271795) SUCCESS с Rust unit tests.
+
+Выбранные поля: mode/type, UID/GID (low/high), link count, atime/ctime/mtime/dtime, generation; при declared extra inode fields — precision timestamps, birth time, high version, project ID. Размер проверяется для non-directory inode. Сравнение намеренно исключает **directory byte size, physical extent/block/xattr-block locations, block counts/checksum**: при resize/unshare/reindex физическое размещение меняется. Также пока **не сравниваются все inode flags, directory name→inode mappings, targets симлинков, special-device IDs и полные xattr значения**. Совпадение link count само по себе не доказывает сохранность hardlink topology.
+
+Unit tests проверяют обнаружение изменений mode/UID/GID/link count/times/generation/project ID и исключение выбранных физических полей. Код проверяет declared extra inode size, чтобы не считать padding реальными полями. Новая проверка — дополнительный gate, не замена content audit и не разрешение hardening/flash.
+
+[Точное evidence](evidence/inode-metadata-46813271766.json). В отчёте данного прогона старое поле `reserved_inodes_excluded=1-10` относится к **regular content audit**; metadata проверка дополнительно включает root inode 2. В последующем коде эти два scope подписаны раздельно. Копия удалена, защитные замены не применены; готовность **25–30%**.
