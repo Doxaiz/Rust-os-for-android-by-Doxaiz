@@ -57,7 +57,10 @@ pub(crate) fn verify(vbmeta:&[u8]) -> Result<String,String> {
             .arg(scratch.join("public.der")).arg("-signature").arg(scratch.join("signature.bin"))
             .arg(scratch.join("message.bin")).env("LC_ALL","C").output().map_err(|e|e.to_string())?;
         if !output.status.success() {return Err(format!("vbmeta RSA signature verification failed: {:?}",output.status.code()));}
-        Ok(format!("scope=vbmeta-authentication-with-embedded-key-not-trust\nvbmeta_authentication_digest_matches=true\nvbmeta_rsa2048_signature_valid_with_embedded_key=true\nembedded_avb_key_sha256={}\nembedded_spki_sha256={}\nmontgomery_acceleration_fields_verified=false\npublisher_key_identity_verified=false\ndevice_key_trust_verified=false\nfec_verified=false\nboot_approved=false\n",hex(&Sha256::digest(key)),hex(&Sha256::digest(&der))))
+        // Public SPKI fingerprint independently derived from upstream AVB's
+        // published test fixture at 5b9967317241775cdf985c9236741ac4243de420.
+        let known_test_key = hex(&Sha256::digest(&der)) == "27f501a05553b8086eaea2ddabeb46c96b3ca30cd6ceb0d4f30e5bc0c543d507";
+        Ok(format!("scope=vbmeta-authentication-with-embedded-key-not-trust\nvbmeta_authentication_digest_matches=true\nvbmeta_rsa2048_signature_valid_with_embedded_key=true\nembedded_avb_key_sha256={}\nembedded_spki_sha256={}\nmatches_known_upstream_avb_test_public_key={known_test_key}\nmontgomery_acceleration_fields_verified=false\npublisher_key_identity_verified=false\ndevice_key_trust_verified=false\nfec_verified=false\nboot_approved=false\n",hex(&Sha256::digest(key)),hex(&Sha256::digest(&der))))
     })();
     fs::remove_dir_all(scratch).map_err(|e|e.to_string())?;result
 }

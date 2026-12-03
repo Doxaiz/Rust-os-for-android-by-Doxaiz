@@ -366,3 +366,29 @@ Rust дополнительно проверяет ext4 magic, block size, block
 Это **согласованность payload ↔ сохранённое дерево ↔ root в текущем descriptor**, а не подлинность производителя: злоумышленник мог бы согласованно заменить все три. RSA/trusted key нужны отдельно. `descriptor_payload_hashes_verified=false` / `descriptor_digests_verified=false` в первом API notice были общими полями структурного parser scope, а ниже появились точные положительные verifier поля. В текущем коде общие labels уточнены (`descriptor_parser_does_not_verify_hashes` / `all_avb_authentication_verified`) во избежание противоречивого прочтения.
 
 Сохранностные проверки compacted copy, две замены/readback/fsck/439-byte full diff повторно прошли. Исходный SHA неизменен, copies/dumps удалены. **AVB блокер изменённого образа не снят:** его tree/footer/signature не пересобраны, device trust/partition fit/boot неизвестны. Следующий gate — проверить vbmeta authentication отдельно от payload, не считать встроенный ключ доверенным. Готовность **25–30%**.
+
+## RSA vbmeta проверена; ключ совпал с общедоступным upstream AVB test key
+
+[Run **47128290425**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47128290425), source 64f7a37, **SUCCESS**. [Full CI 47128290370](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47128290370) SUCCESS. Новый Rust `authentication.rs` проверяет только профиль SHA256_RSA2048:
+
+1. Читает bounded authentication/auxiliary regions vbmeta.
+2. Пересчитывает SHA-256 от **header + auxiliary block**, сравнивает с auth digest.
+3. Извлекает RSA modulus из встроенного AVB public key, формирует public SPKI DER с фиксированным AVB exponent 65537.
+4. Вызывает host OpenSSL для PKCS#1 v1.5 SHA-256 RSA verification с timeout, не выполняя самописную RSA арифметику.
+5. Удаляет временные public/message/signature файлы. Подпись ROM/изменение ключей не выполняется.
+
+**Реальный результат:** digest совпал, RSA2048 подпись корректна **для встроенного ключа**. AVB raw public-key SHA-256: `22de3994532196f61c039e90260d78a93a4c57362c7e789be928036e80b77c8c`. Public SPKI SHA-256: `27f501a05553b8086eaea2ddabeb46c96b3ca30cd6ceb0d4f30e5bc0c543d507`.
+
+### Важный provenance/security результат
+
+Публичная часть ключа **совпадает** с опубликованным upstream [AVB testkey_rsa2048](https://github.com/LineageOS/android_external_avb/blob/5b9967317241775cdf985c9236741ac4243de420/test/data/testkey_rsa2048.pem). Для независимого сравнения public SPKI получен через OpenSSL из общедоступной test fixture в памяти; его SHA-256 точно равен считанному из image. Фикстура не сохранена в repo и **не использовалась для подписи**. В коде сохранён только публичный fingerprint для явного diagnostic label `matches_known_upstream_avb_test_public_key`.
+
+Это **не доказательство заражения или подмены**. Но подпись общедоступным тестовым ключом не подтверждает исключительное происхождение от Andy Yan/издателя: тестовый signing material публичен. Поэтому даже RSA PASS вместе с payload/tree PASS не заменяет независимо проверенный publisher checksum/signature и device-chain trust. Строка `test-keys` в fingerprint сама по себе этого не доказывала; здесь отдельно сопоставлена математическая публичная часть ключа.
+
+[Точное evidence](evidence/vbmeta-authentication-47128290425.json) содержит API notices, fingerprint и способ сравнения. В исходном notice `signature_verified=false` / `vbmeta_signature_verified=false` ещё относились к структурному/verity module scope; положительные поля нового authentication scope точны. В текущем коде общие labels переименованы, чтобы не смешивать подпись с publisher identity.
+
+### Тесты и границы
+
+[CI **47129423127**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47129423127) SUCCESS на f63768e: дополнительный synthetic test генерирует **новый случайный тестовый RSA key только на время теста**, строит маленький vbmeta, подписывает fixture и проверяет принятие. Независимо повреждает auth digest, RSA signature и signed header (в последнем случае plain digest пересчитывается, но RSA всё равно должна отказать). Эти ephemeral test keys не используются для ROM/release и удаляются. Также покрыты DER lengths, profile/region/truncation refusals. Реальная проверка AVB Montgomery acceleration fields `n0inv`/`rr` не реализована: математическая RSA verification использует modulus/exponent; runtime libavb acceptance из этого не следует.
+
+Исходный payload/tree verifier, нормализация/minimize/content-metadata-xattr-topology checks и узкая 439-byte patch проверка повторно прошли. FEC, внешняя цепочка, rollback/device trust и boot остаются непроверенными; изменённый image не получил нового валидного AVB-пакета. Никаких test-key ROM signing, bypass, unlock, flash или выпуска installable image не было. Следующий gate — закрепить независимый источник происхождения и проверить допустимый лабораторный путь AVB пересборки без выдачи его за device trust. **Готовность 25–30%**, ускорение не измерено.
