@@ -351,15 +351,56 @@ fn upstream_lab_check(image:&Path, report:&str)->Result<String,String> {
         let name=alias.to_str().ok_or("UTF-8 lab alias required")?;
         let info=command("python3",&[tool,"info_image","--image",name])?;
         let verify=command("python3",&[tool,"verify_image","--image",name])?;
+        let baseline=sha(name)?;
+        let mut negative=String::new();
+        for (label,offset,marker) in [("payload",4096u64,"hashtree"),
+            ("stored-tree",payload,"hashtree"),
+            ("descriptor-root",expected+256+218,"hashtree"),
+            ("footer-magic",expected+8192-64,"vbmeta")] {
+            negative.push_str(&upstream_corruption_case(image,tool,name,label,offset,marker)?);
+        }
+        if sha(name)?!=baseline {return Err("container SHA differs after restoring negative mutations".into());}
+        let restored=command("python3",&[tool,"verify_image","--image",name])?;
+        negative.push_str("restored_container_sha256_equal=true\nrestored_verify_image_exit=0\n");
         let mut file=File::open(image).map_err(|e|e.to_string())?;
         file.seek(SeekFrom::End(-64)).map_err(|e|e.to_string())?;
         let mut tail=[0;64];file.read_exact(&mut tail).map_err(|e|e.to_string())?;
         if tail!=footer || file.metadata().map_err(|e|e.to_string())?.len()!=expected+8192 {
             return Err("lab footer/size readback mismatch".into());
         }
-        Ok(format!("scope=unsigned-lab-container-upstream-cross-check-not-trust\navbtool_commit=5b9967317241775cdf985c9236741ac4243de420\navbtool_sha256=2f8dfbf118e37566d8e3cf54fa252614955b7acc12c233a6b232068a3fae8f9f\nlab_container_bytes={}\ninfo_image_exit=0\nverify_image_exit=0\nalgorithm=NONE\nimage_signed=false\nfec_created=false\ndevice_trust_verified=false\nboot_approved=false\nrelease_approved=false\nUPSTREAM INFO\n{info}UPSTREAM VERIFY\n{verify}",expected+8192))
+        Ok(format!("scope=unsigned-lab-container-upstream-cross-check-not-trust\navbtool_commit=5b9967317241775cdf985c9236741ac4243de420\navbtool_sha256=2f8dfbf118e37566d8e3cf54fa252614955b7acc12c233a6b232068a3fae8f9f\nlab_container_bytes={}\ninfo_image_exit=0\nverify_image_exit=0\nalgorithm=NONE\nimage_signed=false\nfec_created=false\ndevice_trust_verified=false\nboot_approved=false\nrelease_approved=false\nNEGATIVE CASES\n{negative}UPSTREAM INFO\n{info}UPSTREAM VERIFY\n{verify}UPSTREAM RESTORED VERIFY\n{restored}",expected+8192))
     })();
     fs::remove_file(alias).map_err(|e|e.to_string())?;result
+}
+
+fn expected_corruption_refusal(code:Option<i32>,text:&str,marker:&str)->bool {
+    // timeout=124, signal=None, missing Python/executable and crashes must NOT
+    // be mistaken for a semantic rejection by avbtool.
+    code==Some(1) && text.to_ascii_lowercase().contains(marker)
+}
+
+fn upstream_corruption_case(image:&Path,tool:&str,name:&str,label:&str,offset:u64,marker:&str)->Result<String,String> {
+    let mut file=OpenOptions::new().read(true).write(true).open(image).map_err(|e|e.to_string())?;
+    if offset>=file.metadata().map_err(|e|e.to_string())?.len() {return Err("negative mutation outside lab file".into());}
+    let original=read_at(&mut file,offset,1)?[0];
+    file.seek(SeekFrom::Start(offset)).map_err(|e|e.to_string())?;
+    file.write_all(&[original^1]).map_err(|e|e.to_string())?;
+    file.sync_all().map_err(|e|e.to_string())?;
+    let diagnostic=Command::new("timeout").args(["120s","python3",tool,"verify_image","--image",name])
+        .env("LC_ALL","C").output();
+    // Restore even when the checker could not start or returned an error.
+    file.seek(SeekFrom::Start(offset)).map_err(|e|e.to_string())?;
+    file.write_all(&[original]).map_err(|e|e.to_string())?;
+    file.sync_all().map_err(|e|e.to_string())?;
+    if read_at(&mut file,offset,1)?[0]!=original {return Err("negative case byte restoration failed".into());}
+    let output=diagnostic.map_err(|e|e.to_string())?;
+    if output.stdout.len()>65536 || output.stderr.len()>65536 {return Err("negative diagnostic exceeds bound".into());}
+    let text=format!("{}{}",String::from_utf8_lossy(&output.stdout),String::from_utf8_lossy(&output.stderr));
+    if !expected_corruption_refusal(output.status.code(),&text,marker) {
+        return Err(format!("{label} corruption not semantically rejected: {:?}",output.status.code()));
+    }
+    let excerpt:String=text.chars().take(2000).collect();
+    Ok(format!("case={label}\nmutated_offset={offset}\navbtool_exit=1\nsemantic_refusal_marker={marker}\nbyte_restored=true\nDIAGNOSTIC BEGIN\n{excerpt}DIAGNOSTIC END\n"))
 }
 
 // Scope: one 4096-byte-block ext4 filesystem exactly filling a host file.
@@ -438,6 +479,16 @@ fn write_probe_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn negative_checks_do_not_accept_timeouts_crashes_or_unrelated_failures() {
+        assert!(expected_corruption_refusal(Some(1),"hashtree contains invalid data","hashtree"));
+        for code in [None,Some(0),Some(2),Some(124),Some(127),Some(137)] {
+            assert!(!expected_corruption_refusal(code,"hashtree failure","hashtree"));
+        }
+        assert!(!expected_corruption_refusal(Some(1),"unrelated failure","hashtree"));
+        assert!(expected_corruption_refusal(Some(1),"Given image does not look like a vbmeta image","vbmeta"));
+    }
+
     #[test]
     fn compact_size_rejects_trailers_truncation_zero_and_wrong_geometry() {
         let mut sb = vec![0u8; 1024];
