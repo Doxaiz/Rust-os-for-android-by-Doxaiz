@@ -49,6 +49,49 @@ pub(crate) fn verify(file: &mut File, image_size: u64, tree_offset: u64, tree_si
     if hash(salt,&previous).as_slice()!=root { return Err("descriptor root digest mismatch".into()); }
     Ok(format!("scope=sha256-verity-v1-payload-and-tree-only\nverified_payload_bytes={image_size}\nverified_stored_tree_bytes={tree_size}\nverified_tree_levels={}\nstored_tree_matches_recomputed=true\nroot_digest_matches_recomputed=true\nfec_verified=false\nverity_module_does_not_verify_vbmeta_signature=true\ntrusted_key_verified=false\nboot_approved=false\n",sizes.len()))
 }
+/// Lab-only tree appended after a previously verified compact filesystem.
+/// No vbmeta/footer/signature/FEC is created and no partition fit is implied.
+pub(crate) fn append_lab_tree(path: &std::path::Path) -> Result<String,String> {
+    use std::io::Write;
+    let mut file=std::fs::OpenOptions::new().read(true).append(true).open(path).map_err(|e|e.to_string())?;
+    let payload=file.metadata().map_err(|e|e.to_string())?.len();
+    if payload<=BLOCK as u64 || payload>4*1024*1024*1024 || payload%BLOCK as u64!=0 {
+        return Err("unsupported laboratory tree payload size".into());
+    }
+    // Public deterministic LAB salt; not a signing key or secrecy mechanism.
+    let salt=Sha256::digest(b"DoxaizOS UNBOOTED lab tree experiment v1");
+    file.seek(SeekFrom::Start(0)).map_err(|e|e.to_string())?;
+    let before=prefix_sha(&mut file,payload)?;
+    file.seek(SeekFrom::Start(0)).map_err(|e|e.to_string())?;
+    let mut levels=vec![next_level(&mut file,payload,&salt)?];
+    while levels.last().unwrap().len()>BLOCK {
+        let previous=levels.last().unwrap();
+        levels.push(next_level(std::io::Cursor::new(previous),previous.len() as u64,&salt)?);
+    }
+    let tree_bytes:usize=levels.iter().map(Vec::len).sum();
+    if tree_bytes>MAX_TREE {return Err("laboratory complete tree exceeds bound".into());}
+    let root=hash(&salt,levels.last().unwrap());
+    for level in levels.iter().rev() {file.write_all(level).map_err(|e|e.to_string())?;}
+    file.sync_all().map_err(|e|e.to_string())?;
+    file.seek(SeekFrom::Start(0)).map_err(|e|e.to_string())?;
+    if before!=prefix_sha(&mut file,payload)? {return Err("payload changed while appending lab tree".into());}
+    if file.metadata().map_err(|e|e.to_string())?.len()!=payload+tree_bytes as u64 {
+        return Err("laboratory tree output size mismatch".into());
+    }
+    let verified=verify(&mut file,payload,payload,tree_bytes as u64,&salt,&root)?;
+    let hex=|b:&[u8]|->String {b.iter().map(|v|format!("{v:02x}")).collect()};
+    Ok(format!("scope=generated-tree-for-patched-laboratory-copy-not-avb-package\npayload_bytes={payload}\ntree_offset={payload}\ntree_bytes={tree_bytes}\nfile_bytes={}\npayload_prefix_unchanged=true\nsalt_hex={}\nroot_digest_hex={}\nvbmeta_created=false\navb_footer_created=false\nimage_signed=false\nfec_created=false\npartition_fit_verified=false\nrelease_approved=false\n{verified}",payload+tree_bytes as u64,hex(&salt),hex(&root)))
+}
+fn prefix_sha(file:&mut File, mut count:u64)->Result<[u8;32],String> {
+    let mut h=Sha256::new();let mut buffer=[0u8;65536];
+    while count!=0 {
+        let size=count.min(buffer.len() as u64) as usize;
+        file.read_exact(&mut buffer[..size]).map_err(|e|e.to_string())?;
+        h.update(&buffer[..size]);count-=size as u64;
+    }
+    Ok(h.finalize().into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -95,6 +138,23 @@ mod tests {
         assert!(verify(&mut file,payload.len() as u64,payload.len() as u64,2*BLOCK as u64,salt,&root).is_err());
         file.seek(SeekFrom::Start(payload.len() as u64)).unwrap();file.write_all(&leaves).unwrap();file.write_all(&top).unwrap();
         assert!(verify(&mut file,payload.len() as u64,payload.len() as u64,3*BLOCK as u64,salt,&root).is_err());
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn lab_append_preserves_payload_and_has_no_signing_step() {
+        let path=std::env::temp_dir().join(format!("doxaiz-lab-tree-{}",std::process::id()));
+        let payload=vec![42u8;129*BLOCK];
+        use std::io::Write;
+        let mut file=std::fs::OpenOptions::new().create_new(true).write(true).open(&path).unwrap();
+        file.write_all(&payload).unwrap();drop(file);
+        let report=append_lab_tree(&path).unwrap();
+        assert!(report.contains("stored_tree_matches_recomputed=true"));
+        assert!(report.contains("payload_prefix_unchanged=true"));
+        assert!(report.contains("image_signed=false"));
+        assert!(report.contains("avb_footer_created=false"));
+        let bytes=std::fs::read(&path).unwrap();assert_eq!(&bytes[..payload.len()],payload.as_slice());
+        assert_eq!(bytes.len(),payload.len()+3*BLOCK);
         std::fs::remove_file(path).unwrap();
     }
 

@@ -125,6 +125,7 @@ jobs:
               'fsck': ['final-fsck.stdout.txt', 'final-fsck.stderr.txt'],
               'avb-original': ['avb-original.txt'],
               'avb-derived': ['avb-compact.txt', 'avb-patched.txt'],
+              'generated-tree': ['generated-tree.txt'],
               'reviewed-file-metadata': [p.name for p in sorted(root.glob('file-*.txt'))],
           }
           for group, names in groups.items():

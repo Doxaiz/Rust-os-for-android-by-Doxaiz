@@ -282,11 +282,15 @@ pub fn normalize_experiment(input: &Path, output: &Path) -> Result<(), String> {
         let avb_patched = if patch_result.is_ok() {
             crate::avb::inspect(&patched_image)
         } else { Ok("patch_failed=true\n".to_owned()) };
+        let lab_tree = if patch_result.is_ok() {
+            crate::verity::append_lab_tree(&patched_image)
+        } else { Err("patch did not complete".to_owned()) };
         if fs::symlink_metadata(&patched_image).is_ok() {
             fs::remove_file(&patched_image).map_err(|e| e.to_string())?;
         }
         patch_result?;
         write_probe_file(&output.join("avb-patched.txt"), avb_patched?.as_bytes())?;
+        write_probe_file(&output.join("generated-tree.txt"), lab_tree?.as_bytes())?;
         let patch_report = fs::read(patched_dir.join("result.txt")).map_err(|e| e.to_string())?;
         write_probe_file(&output.join("patch-experiment.txt"), &patch_report)?;
         Ok(hash)
