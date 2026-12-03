@@ -47,7 +47,7 @@ pub(crate) fn verify(file: &mut File, image_size: u64, tree_offset: u64, tree_si
         if stored!=previous { return Err(format!("stored verity tree differs at level {level}")); }
     }
     if hash(salt,&previous).as_slice()!=root { return Err("descriptor root digest mismatch".into()); }
-    Ok(format!("scope=sha256-verity-v1-payload-and-tree-only\nverified_payload_bytes={image_size}\nverified_stored_tree_bytes={tree_size}\nverified_tree_levels={}\nstored_tree_matches_recomputed=true\nroot_digest_matches_recomputed=true\nfec_verified=false\nvbmeta_signature_verified=false\ntrusted_key_verified=false\nboot_approved=false\n",sizes.len()))
+    Ok(format!("scope=sha256-verity-v1-payload-and-tree-only\nverified_payload_bytes={image_size}\nverified_stored_tree_bytes={tree_size}\nverified_tree_levels={}\nstored_tree_matches_recomputed=true\nroot_digest_matches_recomputed=true\nfec_verified=false\nverity_module_does_not_verify_vbmeta_signature=true\ntrusted_key_verified=false\nboot_approved=false\n",sizes.len()))
 }
 #[cfg(test)]
 mod tests {

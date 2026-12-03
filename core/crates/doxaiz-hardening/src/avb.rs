@@ -47,7 +47,7 @@ pub(crate) fn inspect(path: &Path) -> Result<String, String> {
     if len < 64 { return Err("image too short for footer inspection".into()); }
     file.seek(SeekFrom::End(-64)).map_err(|e| e.to_string())?;
     let mut tail = [0u8;64]; file.read_exact(&mut tail).map_err(|e| e.to_string())?;
-    let mut report = format!("scope=avb-footer-container-inspection-only\nimage_file_bytes={len}\nsignature_verified=false\ntrusted_key_verified=false\nall_avb_authentication_verified=false\nexternal_vbmeta_chain_known=false\ndevice_boot_policy_known=false\nboot_approved=false\n");
+    let mut report = format!("scope=avb-footer-container-inspection-only\nimage_file_bytes={len}\npublisher_signature_identity_verified=false\ntrusted_key_verified=false\nall_avb_authentication_verified=false\nexternal_vbmeta_chain_known=false\ndevice_boot_policy_known=false\nboot_approved=false\n");
     match footer(&tail, len)? {
         None => report.push_str("avb_footer_at_end=false\nabsence_does_not_prove_verified_boot_disabled=true\n"),
         Some(value) => {
@@ -100,7 +100,7 @@ mod tests {
         file.write_all(&[0u8; 4096]).unwrap(); drop(file);
         let report = inspect(&path).unwrap();
         assert!(report.contains("avb_footer_at_end=false"));
-        assert!(report.contains("signature_verified=false"));
+        assert!(report.contains("publisher_signature_identity_verified=false"));
         assert!(report.contains("boot_approved=false"));
         assert!(report.contains("absence_does_not_prove_verified_boot_disabled=true"));
         std::fs::remove_file(path).unwrap();

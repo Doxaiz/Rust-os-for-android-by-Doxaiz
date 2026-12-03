@@ -80,4 +80,43 @@ mod tests {
         data[12..20].copy_from_slice(&320u64.to_be_bytes());
         assert!(verify(&data).unwrap_err().contains("out of bounds"));
     }
+    #[test]
+    fn generated_key_fixture_accepts_signature_and_rejects_independent_mutations() {
+        let root=std::env::temp_dir().join(format!("doxaiz-auth-fixture-{}",std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let keypath=root.join("ephemeral-test-key.pem");
+        let status=Command::new("openssl").args(["genpkey","-algorithm","RSA","-pkeyopt","rsa_keygen_bits:2048","-out"])
+            .arg(&keypath).output().unwrap(); assert!(status.status.success());
+        let modulus=Command::new("openssl").args(["rsa","-noout","-modulus","-in"]).arg(&keypath).output().unwrap();
+        assert!(modulus.status.success());
+        let text=String::from_utf8(modulus.stdout).unwrap();
+        let digits=text.trim().strip_prefix("Modulus=").unwrap();assert_eq!(digits.len(),512);
+        let n:Vec<u8>=(0..512).step_by(2).map(|i|u8::from_str_radix(&digits[i..i+2],16).unwrap()).collect();
+        let mut key=vec![0;520]; key[..4].copy_from_slice(&2048u32.to_be_bytes());key[8..264].copy_from_slice(&n);
+        let mut header=vec![0;256];header[..4].copy_from_slice(b"AVB0");
+        for (at,value) in [(12,320u64),(20,576),(32,0),(40,32),(48,32),(56,256),(64,0),(72,520)] {
+            header[at..at+8].copy_from_slice(&value.to_be_bytes());
+        }
+        header[28..32].copy_from_slice(&1u32.to_be_bytes());
+        let mut aux=vec![0;576];aux[..520].copy_from_slice(&key);
+        let mut message=header.clone();message.extend_from_slice(&aux);
+        fs::write(root.join("message"),&message).unwrap();
+        let sign=Command::new("openssl").args(["dgst","-sha256","-sign"]).arg(&keypath).arg("-out").arg(root.join("sig")).arg(root.join("message")).output().unwrap();
+        assert!(sign.status.success());let sig=fs::read(root.join("sig")).unwrap();assert_eq!(sig.len(),256);
+        let mut auth=vec![0;320];auth[..32].copy_from_slice(&Sha256::digest(&message));auth[32..288].copy_from_slice(&sig);
+        let mut vbmeta=header;vbmeta.extend_from_slice(&auth);vbmeta.extend_from_slice(&aux);
+        let report=verify(&vbmeta).unwrap();assert!(report.contains("signature_valid_with_embedded_key=true"));
+        assert!(report.contains("publisher_key_identity_verified=false"));
+        let mut changed=vbmeta.clone();changed[256]^=1;
+        assert!(verify(&changed).unwrap_err().contains("digest mismatch"));
+        let mut changed=vbmeta.clone();changed[288]^=1;
+        assert!(verify(&changed).unwrap_err().contains("RSA signature verification failed"));
+        // Change signed header and recompute its plain digest: RSA still fails.
+        let mut changed=vbmeta.clone();changed[112]^=1;
+        let mut message=changed[..256].to_vec();message.extend_from_slice(&changed[576..]);
+        changed[256..288].copy_from_slice(&Sha256::digest(&message));
+        assert!(verify(&changed).unwrap_err().contains("RSA signature verification failed"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
 }
