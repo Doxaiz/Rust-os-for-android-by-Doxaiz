@@ -56,6 +56,7 @@ pub(crate) fn inspect(bytes: &[u8], image_len: u64) -> Result<String, String> {
             }
             4 => {
                 if b.len()<92 { return Err("short chain descriptor".into()); }
+                if b[32..92].iter().any(|v| *v!=0) { return Err("chain reserved bytes nonzero".into()); }
                 let parts=variable(b,92,&[u32be(b,20),u32be(b,24)])?;
                 format!("chain_partition={}\nrollback_index_location={}\npublic_key_bytes={}\nflags={}\n",text(parts[0]),u32be(b,16),parts[1].len(),u32be(b,28))
             }
@@ -90,4 +91,25 @@ mod tests {
         data[28..36].copy_from_slice(&u64::MAX.to_be_bytes());data[36..44].copy_from_slice(&1u64.to_be_bytes());
         assert!(inspect(&data,4096).is_err());
     }
+    #[test]
+    fn unknown_tags_are_explicit_and_records_must_consume_the_buffer() {
+        let mut data=vec![0u8;16]; data[..8].copy_from_slice(&999u64.to_be_bytes());
+        assert!(inspect(&data,4096).unwrap().contains("unparsed_descriptor_tag=999"));
+        data.push(0); assert!(inspect(&data,4096).is_err());
+        data.truncate(16); data[8..16].copy_from_slice(&1u64.to_be_bytes());
+        assert!(inspect(&data,4096).is_err());
+    }
+    #[test]
+    fn hash_and_chain_variable_lengths_are_not_trusted() {
+        let mut hash=vec![0u8;136];hash[..8].copy_from_slice(&2u64.to_be_bytes());
+        hash[8..16].copy_from_slice(&120u64.to_be_bytes());
+        assert!(inspect(&hash,4096).unwrap().contains("hash_partition="));
+        hash[56..60].copy_from_slice(&u32::MAX.to_be_bytes());
+        assert!(inspect(&hash,4096).is_err());
+        let mut chain=vec![0u8;96];chain[..8].copy_from_slice(&4u64.to_be_bytes());
+        chain[8..16].copy_from_slice(&80u64.to_be_bytes());
+        assert!(inspect(&chain,4096).unwrap().contains("chain_partition="));
+        chain[32]=1; assert!(inspect(&chain,4096).is_err());
+    }
+
 }

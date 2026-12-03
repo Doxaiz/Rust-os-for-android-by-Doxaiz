@@ -2,6 +2,10 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
+## Последний AVB diagnostic result
+
+**47117439583 SUCCESS диагностики:** Rust прочитал 4 дескриптора оригинального vbmeta: `system` SHA-256 hashtree (data/hash blocks 4096, FEC roots=2) и 3 build properties. Точные tree/FEC offsets/sizes/salt/root digest сохранены в [evidence](evidence/avb-descriptors-47117439583.json). Payload/root/tree/FEC/RSA/trusted-key/device chain не проверены. AVB release-blocker остаётся; никаких подписей/bypass/flash, **25–30%**.
+
 ## Текущий AVB release-blocker
 
 **46882174699 SUCCESS только диагностики:** у исходной GSI реально обнаружены AVB footer/vbmeta (algorithm_type=1, flags=0); у compacted/patched copies footer на EOF отсутствует. Подпись/ключ/digests/device-chain не проверены. Значит, ext4/fsck/patch PASS **не разрешают установку**; pipeline не сохранил исходный appended AVB package как валидную цепочку. [Evidence](evidence/avb-46882174699.json), [ограничения и следующий gate](READY-BASE-SECURITY.md). Никакого AVB bypass/подписи/flash не делалось; **25–30%**.

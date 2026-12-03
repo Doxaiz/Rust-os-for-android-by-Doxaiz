@@ -315,3 +315,29 @@ Rust дополнительно проверяет ext4 magic, block size, block
 Нельзя просто вернуть старые footer/vbmeta поверх новых данных: исходные digest/signature не подтверждают изменённое содержимое. Также **отсутствие footer на новом EOF не доказывает** отсутствие старых AVB bytes где-то внутри файла, отсутствие external vbmeta/chain или отключение Verified Boot на телефоне. `flags=0` относится к считанному image header, не к device lock/bootloader policy.
 
 **Следующий gate:** разобрать descriptor types/partition names/hash-tree параметры исходного vbmeta и проверить их данные независимым способом; установить допустимую device-chain/partition policy до любого release. Re-signing собственным ключом сам по себе не сделает ключ доверенным для bootloader. Здесь **не** выполнялись отключение verity/verification, подпись «для установки», unlock/flash, изменение vbmeta устройства или телефонных разделов. Runtime/boot/performance remain unverified. Готовность **25–30%**.
+
+## Дескрипторы оригинального vbmeta: system SHA-256 hashtree + FEC
+
+[Run **47117439583**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47117439583), source a7f8903, **SUCCESS read-only диагностики**. [Full CI 47117439497](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47117439497) SUCCESS. Rust parser добавлен в `avb_descriptors.rs`, схемы сверены с upstream libavb headers на commit `5b9967317241775cdf985c9236741ac4243de420`.
+
+Реально считаны **4 дескриптора** из bounded auxiliary region оригинального vbmeta:
+
+1. **hashtree** для partition `system`:
+   - dm-verity version **1**, hash algorithm **sha256**;
+   - защищаемые image bytes **1787154432**;
+   - tree offset **1787154432**, tree bytes **14077952**;
+   - data/hash block size **4096 / 4096**;
+   - FEC roots **2**, offset **1801232384**, bytes **14245888**;
+   - descriptor flags **0**;
+   - salt/root digest полностью сохранены в [evidence](evidence/avb-descriptors-47117439583.json).
+2. property `com.android.build.system.os_version` = `14`.
+3. property `com.android.build.system.fingerprint` = ранее считанный userdebug/test-keys fingerprint.
+4. property `com.android.build.system.security_patch` = `2026-11-01`.
+
+Среди этих четырёх дескрипторов **нет chain-partition descriptor**. Это **не** доказывает отсутствие external vbmeta chain на устройстве: текущий файл — лишь одно звено, device policy неизвестна. Property в vbmeta не является независимым подтверждением реального security patch level.
+
+**Теперь причина AVB blocker конкретизирована:** system payload покрыт SHA-256 dm-verity tree и FEC, а не просто footer. После unshare/minimize/правок исходные tree/FEC и подпись нельзя переиспользовать как валидные для новых данных. Для будущего lab bundle потребуются пересчёт дерева, корректная компоновка AVB и отдельная проверка подписи/ключа; доверие bootloader к собственному ключу этим не возникает. Никакой такой bundle/ключ/подпись или bypass пока не созданы.
+
+Что проверяет новый parser: bounded число/размер записей, big-endian поля, overflow/alignment, переменные длины, padding, reserved fields поддержанных записей, границы hashtree/FEC относительно host image, безопасное escaped отображение property bytes. Неизвестные tag сохраняются как **unparsed**, не интерпретируются и не становятся разрешением на выпуск. Типы hash/chain имеют только synthetic coverage; реально в этом файле встретились hashtree/property.
+
+**Не проверено:** вычисление root digest по payload, равенство сохранённого дерева пересчитанному, FEC parity, RSA signature, доверенный ключ, external chain/rollback/device partition policy. Поэтому `descriptor_payload_hashes_verified=false`, `signature_verified=false`, `boot_approved=false` остаются явными. Повторный content/metadata/minimize/patch pipeline прошёл, копии удалены. Следующий безопасный этап — независимая read-only проверка SHA-256 hashtree исходника до попыток пересборки AVB. Общая готовность **25–30%**.
