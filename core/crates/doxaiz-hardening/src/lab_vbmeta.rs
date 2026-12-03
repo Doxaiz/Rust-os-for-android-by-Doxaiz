@@ -26,7 +26,7 @@ pub(crate) fn build(payload:u64,tree:u64,salt:&[u8],root:&[u8])->Result<Vec<u8>,
     Ok(blob)
 }
 pub(crate) fn footer(payload:u64,offset:u64,size:u64)->Result<[u8;64],String> {
-    if payload==0 || offset<payload || offset%4096!=0 || size!=512 {return Err("unsupported lab footer geometry".into());}
+    if payload==0 || offset<payload || offset%4096!=0 || ![512,1408].contains(&size) {return Err("unsupported lab footer geometry".into());}
     let mut bytes=[0u8;64];bytes[..4].copy_from_slice(b"AVBf");
     put32(&mut bytes,4,1);put64(&mut bytes,12,payload);put64(&mut bytes,20,offset);put64(&mut bytes,28,size);
     Ok(bytes)
@@ -48,6 +48,7 @@ mod tests {
     #[test]
     fn footer_big_endian_fields_and_geometry_are_explicit() {
         let bytes=footer(8192,12288,512).unwrap();
+        assert!(footer(8192,12288,1408).is_ok());
         assert_eq!(&bytes[..4],b"AVBf");
         assert_eq!(u32::from_be_bytes(bytes[4..8].try_into().unwrap()),1);
         for (offset,value) in [(12,8192u64),(20,12288),(28,512)] {

@@ -143,6 +143,7 @@ jobs:
               'generated-tree': ['generated-tree.txt', 'independent-tree.txt'],
               'upstream-avbtool': ['upstream-tool.txt'],
               'signed-lab': ['signed-lab.txt'],
+              'signed-container': ['signed-container.txt'],
               'reviewed-file-metadata': [p.name for p in sorted(root.glob('file-*.txt'))],
           }
           for group, names in groups.items():
@@ -151,7 +152,7 @@ jobs:
                   p = root / name
                   if p.exists():
                       text = p.read_text(errors='replace')
-                      limit = 12000 if group in ('avb-original', 'generated-tree', 'upstream-avbtool', 'signed-lab') else 1500
+                      limit = 12000 if group in ('avb-original', 'generated-tree', 'upstream-avbtool', 'signed-lab', 'signed-container') else 1500
                       if len(text) > limit:
                           half = limit // 2 - 50
                           text = text[:half] + '\n[bounded excerpt]\n' + text[-half:]

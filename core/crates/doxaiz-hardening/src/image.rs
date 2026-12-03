@@ -398,6 +398,8 @@ fn signed_lab_check(image:&Path,tool:&str,system_alias:&str)->Result<String,Stri
         let rust_auth=crate::authentication::verify(&metadata)?;
         let info=command("python3",&[tool,"info_image","--image",signed_str])?;
         let correct=command("python3",&[tool,"verify_image","--image",signed_str,"--key",key_str])?;
+        let container = signed_container_check(image,tool,system_alias,key_str,&metadata)?;
+        write_probe_file(&parent.parent().ok_or("missing container report directory")?.join("signed-container.txt"),container.as_bytes())?;
         let baseline=sha(signed_str)?;
         let output=Command::new("timeout").args(["120s","python3",tool,"verify_image","--image",signed_str,"--key",wrong_str])
             .env("LC_ALL","C").output().map_err(|e|e.to_string())?;
@@ -415,6 +417,38 @@ fn signed_lab_check(image:&Path,tool:&str,system_alias:&str)->Result<String,Stri
     // Delete private lab keys even if any verification failed. Never artifacts.
     let removed_keys=fs::remove_dir_all(&keys).map_err(|e|e.to_string());
     removed_signed?;removed_keys?;result
+}
+
+// Temporarily replace only reserved lab metadata/footer storage, then restore
+// exact bytes and require whole-file SHA equality even if verification fails.
+fn signed_container_check(image:&Path,tool:&str,name:&str,key:&str,metadata:&[u8])->Result<String,String> {
+    if metadata.len()!=1408 {return Err("only 1408-byte signed lab profile supported".into());}
+    let before=sha(name)?;
+    let mut file=OpenOptions::new().read(true).write(true).open(image).map_err(|e|e.to_string())?;
+    let len=file.metadata().map_err(|e|e.to_string())?.len();
+    let offset=len.checked_sub(8192).ok_or("short lab container")?;
+    let backup=read_at(&mut file,offset,8192)?;
+    if &backup[8128..8132]!=b"AVBf" {return Err("lab footer missing before signed experiment".into());}
+    let payload=u64::from_be_bytes(backup[8140..8148].try_into().map_err(|_|"footer original size")?);
+    let mut replacement=[0u8;8192];replacement[..metadata.len()].copy_from_slice(metadata);
+    replacement[8128..].copy_from_slice(&crate::lab_vbmeta::footer(payload,offset,metadata.len() as u64)?);
+    let result=(|| {
+        file.seek(SeekFrom::Start(offset)).map_err(|e|e.to_string())?;
+        file.write_all(&replacement).map_err(|e|e.to_string())?;file.sync_all().map_err(|e|e.to_string())?;
+        let info=command("python3",&[tool,"info_image","--image",name])?;
+        let verify=command("python3",&[tool,"verify_image","--image",name,"--key",key])?;
+        let auth=crate::avb::inspect(image)?;
+        let signed_sha=sha(name)?;
+        let corrupt=upstream_corruption_case(image,tool,name,"container-signature",offset+288,"signature check failed")?;
+        if sha(name)?!=signed_sha {return Err("signed container not restored after signature mutation".into());}
+        command("python3",&[tool,"verify_image","--image",name,"--key",key])?;
+        Ok(format!("scope=complete-ephemeral-signed-lab-container-not-device-trust\ncontainer_bytes={len}\nvbmeta_offset={offset}\nvbmeta_bytes={}\ncontainer_sha256={signed_sha}\nalgorithm=SHA256_RSA2048\nexpected_lab_key_verify_exit=0\nrust_auth_and_tree_check_passed=true\nsignature_mutation_rejected=true\nsigned_sha_restored_after_mutation=true\nrestored_signed_verify_exit=0\nrelease_key_created=false\ndevice_trust_verified=false\nboot_approved=false\nrelease_approved=false\nUPSTREAM INFO\n{info}UPSTREAM EXPECTED KEY VERIFY\n{verify}CONTAINER SIGNATURE NEGATIVE\n{corrupt}RUST INSPECTION\n{auth}",metadata.len()))
+    })();
+    // Always restore the prior unsigned LAB layout; caller later unlinks it.
+    file.seek(SeekFrom::Start(offset)).map_err(|e|e.to_string())?;
+    file.write_all(&backup).map_err(|e|e.to_string())?;file.sync_all().map_err(|e|e.to_string())?;
+    if sha(name)?!=before {return Err("whole container SHA not restored after signed-layout experiment".into());}
+    result.map(|report|format!("{report}original_unsigned_container_sha_restored=true\n"))
 }
 
 fn expected_corruption_refusal(code:Option<i32>,text:&str,marker:&str)->bool {
