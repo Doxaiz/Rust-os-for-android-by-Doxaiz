@@ -151,6 +151,9 @@ mod tests {
         let report=append_lab_tree(&path).unwrap();
         assert!(report.contains("stored_tree_matches_recomputed=true"));
         assert!(report.contains("payload_prefix_unchanged=true"));
+        // Independent hashlib reference: 129 blocks of byte 42, public LAB
+        // salt SHA256(domain), salt||block, zero-padded level digests.
+        assert!(report.contains("root_digest_hex=a2b0c82831b0fc1603163ddbe1659553f7111a296698af1b5d74b5ad5e4f4e7f"));
         assert!(report.contains("image_signed=false"));
         assert!(report.contains("avb_footer_created=false"));
         let bytes=std::fs::read(&path).unwrap();assert_eq!(&bytes[..payload.len()],payload.as_slice());

@@ -392,3 +392,27 @@ Rust дополнительно проверяет ext4 magic, block size, block
 [CI **47129423127**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47129423127) SUCCESS на f63768e: дополнительный synthetic test генерирует **новый случайный тестовый RSA key только на время теста**, строит маленький vbmeta, подписывает fixture и проверяет принятие. Независимо повреждает auth digest, RSA signature и signed header (в последнем случае plain digest пересчитывается, но RSA всё равно должна отказать). Эти ephemeral test keys не используются для ROM/release и удаляются. Также покрыты DER lengths, profile/region/truncation refusals. Реальная проверка AVB Montgomery acceleration fields `n0inv`/`rr` не реализована: математическая RSA verification использует modulus/exponent; runtime libavb acceptance из этого не следует.
 
 Исходный payload/tree verifier, нормализация/minimize/content-metadata-xattr-topology checks и узкая 439-byte patch проверка повторно прошли. FEC, внешняя цепочка, rollback/device trust и boot остаются непроверенными; изменённый image не получил нового валидного AVB-пакета. Никаких test-key ROM signing, bypass, unlock, flash или выпуска installable image не было. Следующий gate — закрепить независимый источник происхождения и проверить допустимый лабораторный путь AVB пересборки без выдачи его за device trust. **Готовность 25–30%**, ускорение не измерено.
+
+## Новое SHA-256 дерево для уже изменённого payload: построено и проверено
+
+[Run **47131073224**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47131073224), source 43e135a, **SUCCESS**. [Full CI 47131088442](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47131088442) SUCCESS. После прежних minimize/preservation/two-file patch/readback/fsck/full-diff gates добавлен отдельный lab-only tree append на disposable patched copy.
+
+| Поле | Реальный результат |
+| --- | --- |
+| Patched ext4 payload bytes | **2055127040** |
+| Tree offset | **2055127040** |
+| Новое tree bytes / levels | **16187392 / 3** |
+| Host file после append | **2071314432 bytes** |
+| Все записанные tree уровни совпали с повторным пересчётом | **да** |
+| Root совпал с пересчётом | **да** |
+| Payload prefix SHA до/после append совпал | **да** |
+
+[Evidence с salt/root и API notices](evidence/generated-tree-47131073224.json). Salt детерминированно выведен из публичной LAB domain string; **это не секрет и не ключ подписи**. Root относится только к данному run: normalization не объявлена bit-reproducible.
+
+Порядок важен: полный image diff с ровно **439 changed bytes в двух файловых ranges** проверяется **до** tree append. Затем записывается новое дерево за концом compact filesystem, и отдельная streaming SHA-256 сверка гарантирует неизменность всего исходного patched prefix. Нельзя читать прежнее «вне двух файлов изменений нет» как описание итогового файла с appended tree: дерево — дополнительная новая область.
+
+Генератор читает payload streaming, держит bounded hash levels, пишет tree top-first. Verifier заново читает payload, проверяет выведенные размеры, все stored levels и root. **Генератор и verifier разделяют некоторые SHA256/level primitives**, поэтому это не полностью независимые реализации. Предыдущий real original-tree PASS проверял их против готового upstream tree; synthetic lab-root дополнительно пересчитан отдельным Python hashlib reference и закреплён в Rust test. Отдельного полного real-output avbtool cross-check пока нет. Synthetic test проверяет multi-level append, сохранность prefix и no-signature/footer labels.
+
+**Что ещё НЕ создано:** vbmeta, AVB footer, FEC parity, подпись или delivery bundle. Image **не подписывался** ни upstream test key, ни собственным release key. Доверие bootloader, rollback/partition policy и загрузка не проверялись. Новый файл — лишь payload+tree, не AVB-валидный или installable пакет. Обе image copies удалены после diagnostics, сохранены только небольшие отчёты. Открытый AVB release-blocker сохраняется.
+
+Следующий gate — независимый cross-check генерации/записанного tree и отдельное построение lab vbmeta структуры с явным отсутствием доверенной подписи, без ослабления release acceptance. Готовность **25–30%**, RAM/скорость/boot не измерены.

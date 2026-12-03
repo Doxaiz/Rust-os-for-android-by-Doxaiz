@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последний AVB authentication/provenance result
+## Последний laboratory AVB preparation result
+
+**47131073224 SUCCESS:** Rust создал новое SHA-256 дерево для уже patched compacted payload: **2055127040 payload bytes + 16187392 tree bytes = 2071314432 bytes**. Все 3 stored levels/root повторно проверены, payload prefix SHA неизменен при append. [Evidence](evidence/generated-tree-47131073224.json). Это **не AVB package**: vbmeta/footer/FEC/signature не созданы, boot/device trust/partition fit неизвестны. Копии удалены, no installable output; **25–30%**.
+
+## Предыдущий AVB authentication/provenance result
 
 **47128290425 SUCCESS:** digest header+aux и RSA2048 подпись исходного vbmeta корректны для встроенного ключа. **Публичный ключ совпал с общедоступным upstream AVB test key**, что не подтверждает исключительное происхождение ROM. Publisher identity/device trust/FEC/boot не проверены; altered image AVB не пересобран. [Evidence](evidence/vbmeta-authentication-47128290425.json), [границы](READY-BASE-SECURITY.md). Никакого ROM signing/bypass/flash; **25–30%**.
 
