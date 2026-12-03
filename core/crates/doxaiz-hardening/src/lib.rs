@@ -7,6 +7,7 @@ mod content;
 mod xattrs;
 mod avb;
 mod avb_descriptors;
+mod verity;
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};

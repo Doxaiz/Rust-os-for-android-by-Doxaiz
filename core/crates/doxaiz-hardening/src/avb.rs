@@ -65,6 +65,7 @@ pub(crate) fn inspect(path: &Path) -> Result<String, String> {
             let mut descriptors = vec![0u8; descriptor_size as usize];
             file.read_exact(&mut descriptors).map_err(|e| e.to_string())?;
             report.push_str(&crate::avb_descriptors::inspect(&descriptors, len)?);
+            report.push_str(&crate::avb_descriptors::verify_system_tree(&descriptors, &mut file)?);
         }
     }
     Ok(report)

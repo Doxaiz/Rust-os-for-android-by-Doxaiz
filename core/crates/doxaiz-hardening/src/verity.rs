@@ -1,0 +1,79 @@
+//! Narrow AVB SHA-256 / 4096-byte dm-verity-v1 tree verification.
+//! Uses RustCrypto SHA-256 rather than a handwritten cryptographic primitive.
+use sha2::{Digest, Sha256};
+use std::{fs::File, io::{Read, Seek, SeekFrom}};
+const BLOCK: usize = 4096;
+const MAX_TREE: usize = 32 * 1024 * 1024;
+fn hash(salt: &[u8], data: &[u8]) -> [u8;32] {
+    let mut h=Sha256::new(); h.update(salt);h.update(data);h.finalize().into()
+}
+fn next_level(mut input: impl Read, size: u64, salt: &[u8]) -> Result<Vec<u8>,String> {
+    let blocks=size.div_ceil(BLOCK as u64);
+    let bytes=blocks.checked_mul(32).ok_or("tree size overflow")?;
+    let padded=bytes.div_ceil(BLOCK as u64)*BLOCK as u64;
+    if padded>MAX_TREE as u64 { return Err("hash level exceeds memory bound".into()); }
+    let mut out=vec![0u8;padded as usize];let mut remaining=size;
+    for digest in out[..bytes as usize].chunks_exact_mut(32) {
+        let mut block=[0u8;BLOCK];let n=remaining.min(BLOCK as u64) as usize;
+        input.read_exact(&mut block[..n]).map_err(|e|e.to_string())?;
+        digest.copy_from_slice(&hash(salt,&block));remaining-=n as u64;
+    }
+    Ok(out)
+}
+pub(crate) fn verify(file: &mut File, image_size: u64, tree_offset: u64, tree_size: u64, salt: &[u8], root: &[u8]) -> Result<String,String> {
+    if image_size<BLOCK as u64 || image_size>4*1024*1024*1024 || image_size%BLOCK as u64!=0
+        || salt.len()>64 || root.len()!=32 || tree_size>MAX_TREE as u64 || tree_offset<image_size {
+        return Err("unsupported SHA-256 verity verification geometry".into());
+    }
+    let mut sizes=Vec::new();let mut size=image_size;let mut expected=0u64;
+    while size>BLOCK as u64 {
+        size=(size.div_ceil(BLOCK as u64)*32).div_ceil(BLOCK as u64)*BLOCK as u64;
+        expected+=size;sizes.push(size);
+    }
+    if expected!=tree_size { return Err("descriptor tree size differs from derived geometry".into()); }
+    let file_len=file.metadata().map_err(|e|e.to_string())?.len();
+    if tree_offset.checked_add(tree_size).filter(|end|*end<=file_len).is_none() { return Err("stored tree truncated".into()); }
+    file.seek(SeekFrom::Start(0)).map_err(|e|e.to_string())?;
+    let mut previous=if sizes.is_empty() {
+        let mut block=vec![0;BLOCK];file.read_exact(&mut block).map_err(|e|e.to_string())?;block
+    } else { next_level(&mut *file,image_size,salt)? };
+    let mut offset=tree_size;
+    for (level, level_size) in sizes.iter().enumerate() {
+        if level>0 { previous=next_level(std::io::Cursor::new(&previous),previous.len() as u64,salt)?; }
+        if previous.len() as u64!=*level_size { return Err("derived hash level size mismatch".into()); }
+        offset-=level_size;
+        file.seek(SeekFrom::Start(tree_offset+offset)).map_err(|e|e.to_string())?;
+        let mut stored=vec![0u8;previous.len()];file.read_exact(&mut stored).map_err(|e|e.to_string())?;
+        if stored!=previous { return Err(format!("stored verity tree differs at level {level}")); }
+    }
+    if hash(salt,&previous).as_slice()!=root { return Err("descriptor root digest mismatch".into()); }
+    Ok(format!("scope=sha256-verity-v1-payload-and-tree-only\nverified_payload_bytes={image_size}\nverified_stored_tree_bytes={tree_size}\nverified_tree_levels={}\nstored_tree_matches_recomputed=true\nroot_digest_matches_recomputed=true\nfec_verified=false\nvbmeta_signature_verified=false\ntrusted_key_verified=false\nboot_approved=false\n",sizes.len()))
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn sha256_known_vector_and_salt_prefix() {
+        assert_eq!(hash(b"",b"abc"),[0xba,0x78,0x16,0xbf,0x8f,0x01,0xcf,0xea,0x41,0x41,0x40,0xde,0x5d,0xae,0x22,0x23,0xb0,0x03,0x61,0xa3,0x96,0x17,0x7a,0x9c,0xb4,0x10,0xff,0x61,0xf2,0x00,0x15,0xad]);
+        assert_eq!(hash(b"a",b"bc"),hash(b"",b"abc"));
+    }
+    #[test]
+    fn synthetic_tree_detects_payload_tree_and_root_mutation() {
+        use std::io::Write;
+        let path=std::env::temp_dir().join(format!("doxaiz-verity-{}",std::process::id()));
+        let payload=vec![7u8;8192];let salt=b"salt";
+        let mut level=vec![0u8;BLOCK];
+        level[..32].copy_from_slice(&hash(salt,&payload[..BLOCK]));
+        level[32..64].copy_from_slice(&hash(salt,&payload[BLOCK..]));
+        let root=hash(salt,&level);
+        let mut file=std::fs::OpenOptions::new().create_new(true).write(true).read(true).open(&path).unwrap();
+        file.write_all(&payload).unwrap();file.write_all(&level).unwrap();
+        assert!(verify(&mut file,8192,8192,4096,salt,&root).unwrap().contains("root_digest_matches_recomputed=true"));
+        assert!(verify(&mut file,8192,8192,4096,salt,&[0;32]).is_err());
+        file.seek(SeekFrom::Start(9000)).unwrap();file.write_all(&[1]).unwrap();
+        assert!(verify(&mut file,8192,8192,4096,salt,&root).is_err());
+        file.seek(SeekFrom::Start(0)).unwrap();file.write_all(&[1]).unwrap();
+        assert!(verify(&mut file,8192,8192,4096,salt,&root).is_err());
+        std::fs::remove_file(path).unwrap();
+    }
+}

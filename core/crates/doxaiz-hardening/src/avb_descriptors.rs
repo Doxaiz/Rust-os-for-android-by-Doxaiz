@@ -69,6 +69,30 @@ pub(crate) fn inspect(bytes: &[u8], image_len: u64) -> Result<String, String> {
     report.push_str(&format!("descriptor_count={count}\ndescriptor_structures_only=true\ndescriptor_payload_hashes_verified=false\n"));
     Ok(report)
 }
+/// Called only after inspect() has validated record boundaries/layouts.
+pub(crate) fn verify_system_tree(bytes: &[u8], file: &mut std::fs::File) -> Result<String,String> {
+    let mut at=0;let mut found=false;let mut result=String::new();
+    while at<bytes.len() {
+        if bytes.len()-at<16 { return Err("short descriptor for verification".into()); }
+        let following=u64be(bytes,at+8);
+        let total=following.checked_add(16).filter(|v|*v<=(bytes.len()-at) as u64).ok_or("invalid verification descriptor length")? as usize;
+        let b=&bytes[at..at+total];
+        if u64be(b,0)==1 {
+            if b.len()<180 { return Err("short hashtree".into()); }
+            let parts=variable(b,180,&[u32be(b,104),u32be(b,108),u32be(b,112)])?;
+            if found || parts[0]!=b"system" || u32be(b,16)!=1 || u32be(b,44)!=4096 || u32be(b,48)!=4096
+                || &b[72..79]!=b"sha256\0" || u32be(b,116)!=0 {
+                return Err("unsupported/multiple hashtree verification profile".into());
+            }
+            result=crate::verity::verify(file,u64be(b,20),u64be(b,28),u64be(b,36),parts[1],parts[2])?;
+            found=true;
+        }
+        at+=total;
+    }
+    if !found { return Err("system hashtree descriptor required for payload verification".into()); }
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
