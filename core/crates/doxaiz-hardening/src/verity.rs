@@ -72,8 +72,30 @@ mod tests {
         assert!(verify(&mut file,8192,8192,4096,salt,&[0;32]).is_err());
         file.seek(SeekFrom::Start(9000)).unwrap();file.write_all(&[1]).unwrap();
         assert!(verify(&mut file,8192,8192,4096,salt,&root).is_err());
+        file.seek(SeekFrom::Start(8192)).unwrap();file.write_all(&level).unwrap();
         file.seek(SeekFrom::Start(0)).unwrap();file.write_all(&[1]).unwrap();
         assert!(verify(&mut file,8192,8192,4096,salt,&root).is_err());
         std::fs::remove_file(path).unwrap();
     }
+    #[test]
+    fn multilevel_storage_is_top_first_not_leaf_first() {
+        use std::io::Write;
+        let path=std::env::temp_dir().join(format!("doxaiz-verity-multi-{}",std::process::id()));
+        let payload=vec![9u8;129*BLOCK];let salt=b"multi";
+        let digest=hash(salt,&payload[..BLOCK]);
+        let mut leaves=vec![0u8;2*BLOCK];
+        for slot in leaves[..129*32].chunks_exact_mut(32) { slot.copy_from_slice(&digest); }
+        let mut top=vec![0u8;BLOCK];
+        top[..32].copy_from_slice(&hash(salt,&leaves[..BLOCK]));
+        top[32..64].copy_from_slice(&hash(salt,&leaves[BLOCK..]));
+        let root=hash(salt,&top);
+        let mut file=std::fs::OpenOptions::new().create_new(true).write(true).read(true).open(&path).unwrap();
+        file.write_all(&payload).unwrap();file.write_all(&top).unwrap();file.write_all(&leaves).unwrap();
+        assert!(verify(&mut file,payload.len() as u64,payload.len() as u64,3*BLOCK as u64,salt,&root).unwrap().contains("verified_tree_levels=2"));
+        assert!(verify(&mut file,payload.len() as u64,payload.len() as u64,2*BLOCK as u64,salt,&root).is_err());
+        file.seek(SeekFrom::Start(payload.len() as u64)).unwrap();file.write_all(&leaves).unwrap();file.write_all(&top).unwrap();
+        assert!(verify(&mut file,payload.len() as u64,payload.len() as u64,3*BLOCK as u64,salt,&root).is_err());
+        std::fs::remove_file(path).unwrap();
+    }
+
 }

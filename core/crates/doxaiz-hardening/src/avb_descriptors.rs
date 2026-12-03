@@ -66,7 +66,7 @@ pub(crate) fn inspect(bytes: &[u8], image_len: u64) -> Result<String, String> {
         report.push_str(&format!("descriptor_{count}_details_begin\n{details}descriptor_{count}_details_end\n"));
         count+=1;at+=total as usize;
     }
-    report.push_str(&format!("descriptor_count={count}\ndescriptor_structures_only=true\ndescriptor_payload_hashes_verified=false\n"));
+    report.push_str(&format!("descriptor_count={count}\ndescriptor_structures_only=true\ndescriptor_parser_does_not_verify_hashes=true\n"));
     Ok(report)
 }
 /// Called only after inspect() has validated record boundaries/layouts.

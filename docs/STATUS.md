@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последний AVB diagnostic result
+## Последний AVB integrity result
+
+**47125611534 SUCCESS:** Rust пересчитал исходный system SHA-256 hashtree: **1787154432 payload bytes → 3 уровня / 14077952 stored tree bytes**, все уровни и descriptor root совпали. [Evidence](evidence/verity-47125611534.json). Это content/tree consistency, **не** проверка подписи/доверенного ключа/FEC/device-chain и не допуск compacted/patch image к загрузке. Source SHA неизменен, copies удалены, **25–30%**.
+
+## Предыдущий AVB diagnostic result
 
 **47117439583 SUCCESS диагностики:** Rust прочитал 4 дескриптора оригинального vbmeta: `system` SHA-256 hashtree (data/hash blocks 4096, FEC roots=2) и 3 build properties. Точные tree/FEC offsets/sizes/salt/root digest сохранены в [evidence](evidence/avb-descriptors-47117439583.json). Payload/root/tree/FEC/RSA/trusted-key/device chain не проверены. AVB release-blocker остаётся; никаких подписей/bypass/flash, **25–30%**.
 

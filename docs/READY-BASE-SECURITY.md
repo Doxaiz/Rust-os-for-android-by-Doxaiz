@@ -341,3 +341,28 @@ Rust дополнительно проверяет ext4 magic, block size, block
 Что проверяет новый parser: bounded число/размер записей, big-endian поля, overflow/alignment, переменные длины, padding, reserved fields поддержанных записей, границы hashtree/FEC относительно host image, безопасное escaped отображение property bytes. Неизвестные tag сохраняются как **unparsed**, не интерпретируются и не становятся разрешением на выпуск. Типы hash/chain имеют только synthetic coverage; реально в этом файле встретились hashtree/property.
 
 **Не проверено:** вычисление root digest по payload, равенство сохранённого дерева пересчитанному, FEC parity, RSA signature, доверенный ключ, external chain/rollback/device partition policy. Поэтому `descriptor_payload_hashes_verified=false`, `signature_verified=false`, `boot_approved=false` остаются явными. Повторный content/metadata/minimize/patch pipeline прошёл, копии удалены. Следующий безопасный этап — независимая read-only проверка SHA-256 hashtree исходника до попыток пересборки AVB. Общая готовность **25–30%**.
+
+## SHA-256 дерево исходной GSI реально пересчитано: все 3 уровня и root совпали
+
+[Run **47125611534**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47125611534), source d1766ea, **SUCCESS**. [Full CI 47125611538](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47125611538) SUCCESS. [Evidence с API-visible verifier полями](evidence/verity-47125611534.json).
+
+Новый Rust модуль `verity.rs` не использует самописный SHA-256: добавлена точная прямая зависимость **RustCrypto sha2 0.10.9** (с транзитивными crates, без unsafe в нашем crate). Прежнее описание hardening crate как dependency-free теперь историческое; криптографический примитив сознательно взят из библиотеки. Это host verifier, не новый resident Android service. Транзитивные версии пока не зафиксированы Cargo.lock; reproducible dependency-resolution gate остаётся отдельной задачей.
+
+Алгоритм/порядок уровней сверены с `calc_hash_level_offsets`/`generate_hash_tree` upstream [avbtool.py](https://github.com/LineageOS/android_external_avb/blob/5b9967317241775cdf985c9236741ac4243de420/avbtool.py): salt перед 4096-byte block, SHA-256 32 bytes, нулевой padding hash levels, хранение upper levels перед leaf level. Размеры уровней выводятся заново и сверяются с descriptor tree_size. Поддерживается только проверенный профиль: dm-verity v1, `system`, SHA-256, блоки 4096, flags=0, один hashtree descriptor; неизвестный профиль — отказ.
+
+Результат **именно исходного образа**, без записи:
+
+| Проверка | Результат |
+| --- | --- |
+| Payload bytes, прочитанные для пересчёта | **1787154432** |
+| Stored tree bytes, сравненные побайтово | **14077952** |
+| Уровни дерева | **3**, все совпали |
+| Пересчитанный root vs descriptor root | **совпал** |
+| FEC parity | не проверена |
+| Подпись vbmeta / доверие ключу / внешняя chain | не проверены |
+
+Первый уровень читается streaming с фиксированным блоком, последующие уровни ограничены 32 MiB (не весь Android image в RAM). Неподходящие tree size, root/salt/geometry, диапазоны, повреждение payload/tree/root вызывают отказ. Synthetic tests покрывают SHA-256 known vector, salt prefix, отдельные payload/tree/root mutations, layout нескольких уровней и wrong-size refusal. Это не performance benchmark и не formal/fuzz audit.
+
+Это **согласованность payload ↔ сохранённое дерево ↔ root в текущем descriptor**, а не подлинность производителя: злоумышленник мог бы согласованно заменить все три. RSA/trusted key нужны отдельно. `descriptor_payload_hashes_verified=false` / `descriptor_digests_verified=false` в первом API notice были общими полями структурного parser scope, а ниже появились точные положительные verifier поля. В текущем коде общие labels уточнены (`descriptor_parser_does_not_verify_hashes` / `all_avb_authentication_verified`) во избежание противоречивого прочтения.
+
+Сохранностные проверки compacted copy, две замены/readback/fsck/439-byte full diff повторно прошли. Исходный SHA неизменен, copies/dumps удалены. **AVB блокер изменённого образа не снят:** его tree/footer/signature не пересобраны, device trust/partition fit/boot неизвестны. Следующий gate — проверить vbmeta authentication отдельно от payload, не считать встроенный ключ доверенным. Готовность **25–30%**.
