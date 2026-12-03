@@ -432,3 +432,25 @@ Python reference использует geometry/salt/root из лаборатор
 Тесты Python покрывают payload/tree/padding/root corruption, неверную geometry, truncation, двухуровневый layout; CLI regression отдельно проверяет multi-scope report и отказ при конфликте обязательных полей. При добавлении обнаружена неоднозначность общего `scope` в multi-section report: исправлена до итогового run, устаревший run 47134923944 явно отменён. В отчёте не объявляется его успех или причина неслучившегося завершения.
 
 **Следующий gate:** lab vbmeta descriptor/container для нового дерева, с явным unsigned/untrusted статусом и отдельной независимой структурной проверкой; не использовать общедоступный signing key и не ослаблять boot/release gates. Готовность **25–30%**, реальная загрузка/RAM/скорость всё ещё не подтверждены.
+
+## Лабораторный unsigned vbmeta: структура создана, независимая сверка PASS
+
+[Run **47136642340**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47136642340), source 787b1bc, **SUCCESS**. [Full CI 47136642388](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47136642388) SUCCESS. [Evidence с полными 512 bytes в hex и fingerprint](evidence/unsigned-vbmeta-47136642340.json).
+
+Новый Rust `lab_vbmeta.rs` формирует **512-byte in-memory fixture**, не полноценный image package:
+
+- `AVB0`, required version 1.0;
+- algorithm **NONE**, authentication block **0**, public key отсутствует;
+- header flags **0** — никаких VERIFICATION_DISABLED/HASHTREE_DISABLED flags;
+- auxiliary block **256 bytes**, один SHA-256 hashtree descriptor `system`;
+- payload/tree geometry, salt/root взяты из только что созданного дерева patched compacted copy;
+- FEC не заявляется (поля 0), release string явно `DoxaizOS UNSIGNED LAB NOT FOR FLASH`;
+- никакого footer, подписи или изменения bootloader/partition table.
+
+Rust parser повторно разбирает дескриптор и проверяет по нему дерево, затем отдельный Python/hashlib oracle **независимо разбирает все поля конкретного fixture profile** и сверяет geometry/salt/root с данными. Реально `unsigned_vbmeta_structure_matches_tree=true`, `unsigned_vbmeta_is_signature_verification=false`; 2055127040 payload bytes / 16187392 tree bytes / 3 уровня снова совпали.
+
+Fixture **не добавлен в image и не сохранён как flashable vbmeta.img**: маленькие байты включены только в диагностический отчёт. Image copies удалены. Устаревший run 47136620855 явно отменён после изменения notice budget; успешный итог относится к 47136642340. Notice budget расширен лишь для ограниченного generated metadata (до 12000 chars), не для публикации содержимого ROM.
+
+Rust tests покрывают algorithm/auth/key/disable flags и geometry/length refusal. Python tests независимо строят synthetic fixture и отвергают изменения algorithm, flags, descriptor tag/geometry, FEC, partition name, salt/root, padding. Это не сертификат совместимости libavb и не проверка подписи: **unsigned означает отсутствие аутентификации**, а не безопасный способ обойти проверку загрузки.
+
+**Открыто:** полный lab AVB layout/footer и независимый upstream-tool cross-check, FEC (если выбран), подписанная аутентификация с корректной моделью ключей, device trust/rollback/vendor/partition fit, реальная загрузка. Общедоступный upstream test signing key не использовался. Не следует прошивать diagnostics fixture или доверять ему как release. Готовность **25–30%**, performance не измерен.

@@ -30,6 +30,28 @@ class LabVerityTests(unittest.TestCase):
             image = Path(directory) / 'lab.img'
             image.write_bytes(original)
             self.assertTrue(module.verify(image, facts)['root_matches_independent_reference'])
+            # Independently encode a minimal unsigned metadata fixture.
+            metadata = bytearray(512)
+            metadata[:4] = b'AVB0'
+            def put(at, size, value):
+                metadata[at:at+size] = value.to_bytes(size, 'big')
+            for at, size, value in [(4,4,1), (20,8,256), (104,8,256),
+                                     (256,8,1), (264,8,240), (272,4,1),
+                                     (276,8,len(payload)), (284,8,len(payload)),
+                                     (292,8,12288), (300,4,4096), (304,4,4096),
+                                     (360,4,6), (364,4,32), (368,4,32)]:
+                put(at, size, value)
+            metadata[328:334] = b'sha256'
+            metadata[436:442] = b'system'
+            metadata[442:474] = salt
+            metadata[474:506] = bytes.fromhex(root)
+            meta_facts = dict(facts, unsigned_lab_vbmeta_hex=metadata.hex())
+            self.assertTrue(module.verify(image, meta_facts)['unsigned_vbmeta_structure_matches_tree'])
+            for position in (28, 120, 256, 276, 308, 436, 442, 474, 511):
+                changed = bytearray(metadata)
+                changed[position] ^= 1
+                with self.assertRaises(ValueError, msg=f'metadata offset {position}'):
+                    module.verify(image, dict(facts, unsigned_lab_vbmeta_hex=changed.hex()))
             # Actual CLI report contains multiple scope blocks. Only required
             # geometry fields participate in conflicting-duplicate checks.
             report = Path(directory) / 'generated-tree.txt'

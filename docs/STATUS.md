@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последний независимый laboratory tree check
+## Последний unsigned laboratory metadata check
+
+**47136642340 SUCCESS:** Rust сформировал **512-byte unsigned AVB0 fixture**, algorithm=NONE/auth=0/no key, flags=0; descriptor `system` указывает на новое дерево. Независимый Python parser подтвердил geometry/salt/root и tree consistency. [Evidence](evidence/unsigned-vbmeta-47136642340.json). Это только диагностические metadata bytes, **не vbmeta.img/подписанный AVB bundle**: footer/FEC/signature/device trust/boot отсутствуют, image copies удалены; **25–30%**.
+
+## Предыдущий независимый laboratory tree check
 
 **47134989444 SUCCESS:** отдельный Python/hashlib oracle независимо от Rust implementation проверил **2055127040 payload bytes / 16187392 tree bytes / 3 уровня** нового дерева изменённой копии: stored levels/root PASS. [Evidence](evidence/independent-tree-47134989444.json). Это consistency, не подписанный AVB bundle/device trust. Копии удалены, vbmeta/footer/FEC/signature/boot отсутствуют; **25–30%**.
 
