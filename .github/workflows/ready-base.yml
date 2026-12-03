@@ -135,7 +135,7 @@ jobs:
                   p = root / name
                   if p.exists():
                       text = p.read_text(errors='replace')
-                      limit = 12000 if group == 'avb-original' else 1500
+                      limit = 12000 if group in ('avb-original', 'generated-tree') else 1500
                       if len(text) > limit:
                           half = limit // 2 - 50
                           text = text[:half] + '\n[bounded excerpt]\n' + text[-half:]
