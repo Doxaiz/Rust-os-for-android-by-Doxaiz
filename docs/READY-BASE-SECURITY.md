@@ -506,3 +506,30 @@ Rust pipeline после всех предыдущих проверок гене
 Private lab keys создаются в каталоге mode 0700, не печатаются и не входят в artifact paths. После завершения/ошибки helper удаляет оба ключа и signed fixture, а workflow `always` cleanup дополнительно удаляет их при прерывании pipeline. Это файловое удаление на disposable runner, **не** заявление о secure erase, hardware-backed signing или защищённом хранении release secrets. В evidence сохраняются только fingerprints и diagnostics, не ключевой материал. Release key не создавался, публичный upstream test key не применялся.
 
 Следующий gate — явное разделение lab/release artifact policy и отрицательные delivery-gates для unsigned/untrusted/непроверенных образов до возможной упаковки, затем проверяемая стратегия реальной загрузки. Ни signatures PASS, ни expected-key PASS не заменяют device trust. Установочный образ не выпущен, copies/keys удалены, boot/RAM/скорость не измерены. **Готовность 25–30%**.
+
+## Полный ephemeral-signed AVB container: не только standalone metadata
+
+[Run **47170817054**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47170817054), source c783264, **SUCCESS**. [Full CI 47170816967](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47170816967) SUCCESS. Первый successful full-container run **47170105942** / full CI **47170105982** также SUCCESS; повтор сделан, чтобы front-load restoration verdict и сократить notice до доступного API бюджета. [Evidence с полной краткой сводкой](evidence/signed-container-47170817054.json).
+
+Ранее был подписан лишь отдельный vbmeta fixture. Теперь Rust **временно** заменяет зарезервированные последние два 4096-byte блока disposable system container: unsigned metadata заменяются **SHA256_RSA2048 signed metadata**, footer обновляется на size **1408**. Payload/tree не перезаписываются, полный file size остаётся прежним. Private key случайный одноразовый lab-only, не upstream test key.
+
+| Реальное поле | Значение |
+| --- | --- |
+| Full container bytes | **2071322624** |
+| Payload bytes | **2055127040** |
+| Tree bytes | **16187392** |
+| Signed vbmeta offset / size | **2071314432 / 1408** |
+| Flags / rollback index | **0 / 0**, лабораторные, не device policy |
+| Upstream verify полного `system.img` с expected lab key | **exit 0**: footer + signed vbmeta + system tree |
+| Rust inspection полного container | auth digest / RSA / stored tree / root **PASS** |
+| Mutation signature byte **2071314720** | **exit 1**, Signature check failed |
+| После восстановления подписи | signed whole-file SHA совпал, expected-key verify **exit 0** |
+| Возврат прежних 8192 bytes unsigned tail | whole-file SHA исходной lab-копии **точно восстановлен** |
+
+Это первый подтверждённый полный **подписанный lab container**, не только корректные unsigned bytes или отдельно подписанные metadata. `avbtool info_image` действительно увидел footer v1.0 и algorithm SHA256_RSA2048. Rust inspection независимо проверил mathematical authentication и пересчитал tree. Поля FEC=0, header flags=0; никаких verification-disable flags, unlock/flash или device callbacks-заглушек.
+
+Для exact restoration helper сохраняет 8192-byte tail в RAM, выполняет проверки во внутреннем Result closure и затем восстанавливает tail **даже при ошибке проверки**; полная SHA сверка обязательна перед возвратом результата. При process kill восстановление не гарантируется, поэтому image всегда disposable, workflow cleanup — `always`, артефакты ограничены `.txt`. Report restoration=true появляется только после SHA equality. Эфемерные private keys, standalone metadata и обе image copies удаляются; retained только diagnostics/public fingerprints. Это unlink, не обещание secure erase.
+
+**Уточнение предыдущих статусов:** фраза «system container остаётся unsigned» верна для прежних run и для восстановленной копии; в этом новом эксперименте существовало временное полное signed состояние, которое реально проверено и затем уничтожено. Persistent installable signed firmware всё ещё **не выпущена**. Keys/root/container hashes меняются между run и не являются release identity.
+
+**Открытые gates:** ожидаемый ключ создан тем же тестом, а не доверенным device trust store; подпись не даёт bootloader доверия. FEC отсутствует, device-chain/rollback/vendor/partition fit/загрузка/runtime hardening/performance не проверены. Две offline remote-support замены не исключают другие debug paths. Launcher в эту GSI пока не интегрирован. Следующий этап — явная lab/release delivery policy, не допускающая выдачу ephemeral/untrusted/unbooted контейнера за финальную прошивку, и стратегия реального boot-теста. Готовность **25–30%**.

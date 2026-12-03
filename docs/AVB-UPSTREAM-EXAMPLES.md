@@ -72,3 +72,7 @@
 ## Практическое применение expected-key/signature примеров
 
 [Run 47156991103](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47156991103) SUCCESS: применены идеи `VerifyImageOtherKeyMatching`, `VerifyImageOtherKeyNotMatching`, `VerifyImageBrokenSignature`. Случайный одноразовый lab key подписал отдельный descriptor metadata fixture; correct expected key → exit 0, wrong key → exit 1, signature mutation → exit 1, восстановление SHA + correct key → exit 0. Rust authentication дополнительно подтвердил digest/RSA. [Evidence](evidence/signed-lab-47156991103.json). Это не device trust и не signed system image; ephemeral keys/fixture удалены, upstream test key не использовался.
+
+## Полный signed container, а не только signed metadata
+
+[Run 47170817054](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47170817054) SUCCESS: временно установлен signed vbmeta+footer в целый disposable `system.img`, upstream expected-key verify прошёл footer/RSA/tree, Rust inspection — digest/RSA/tree/root. Отрицательный signature byte test дал exit1, восстановление signed SHA+verify PASS; затем прежний unsigned tail восстановлен с точным whole-file SHA equality. [Evidence](evidence/signed-container-47170817054.json). Никакого доверия device key или успешной загрузки из этого не следует; keys/copies удалены.

@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последний signed lab metadata результат
+## Последний полный signed lab container результат
+
+**47170817054 SUCCESS:** полный ephemeral-signed system container **2071322624 bytes**, signed vbmeta **1408 bytes**, footer/RSA/tree принят upstream с expected lab key; Rust digest/RSA/tree/root PASS. Signature mutation отвергнута exit1, signed SHA и verify восстановлены; затем прежняя unsigned lab-копия восстановлена с точным whole-file SHA equality. [Evidence](evidence/signed-container-47170817054.json). Это временный lab container, не signed release: keys/copies удалены, device trust/boot/partition fit/performance не проверены, **25–30%**.
+
+## Предыдущий signed lab metadata результат
 
 **47156991103 SUCCESS:** отдельный **1408-byte SHA256_RSA2048 lab vbmeta** подписан случайным одноразовым ключом. Rust digest/RSA PASS; upstream correct expected key PASS, wrong key FAIL, signature mutation FAIL, восстановление metadata SHA и correct-key verify PASS. [Evidence](evidence/signed-lab-47156991103.json). Keys/fixture/copies удалены, release key не создан, device trust/boot не проверены. **System container остаётся unsigned**, standalone fixture не добавлялся в него. Не installable firmware; **25–30%**.
 

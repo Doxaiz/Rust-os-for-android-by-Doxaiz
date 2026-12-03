@@ -26,7 +26,7 @@ pub(crate) fn build(payload:u64,tree:u64,salt:&[u8],root:&[u8])->Result<Vec<u8>,
     Ok(blob)
 }
 pub(crate) fn footer(payload:u64,offset:u64,size:u64)->Result<[u8;64],String> {
-    if payload==0 || offset<payload || offset%4096!=0 || ![512,1408].contains(&size) {return Err("unsupported lab footer geometry".into());}
+    if payload==0 || payload%4096!=0 || offset<payload || offset%4096!=0 || ![512,1408].contains(&size) {return Err("unsupported lab footer geometry".into());}
     let mut bytes=[0u8;64];bytes[..4].copy_from_slice(b"AVBf");
     put32(&mut bytes,4,1);put64(&mut bytes,12,payload);put64(&mut bytes,20,offset);put64(&mut bytes,28,size);
     Ok(bytes)
@@ -55,7 +55,7 @@ mod tests {
             assert_eq!(u64::from_be_bytes(bytes[offset..offset+8].try_into().unwrap()),value);
         }
         assert!(bytes[36..].iter().all(|v|*v==0));
-        for (payload,offset,size) in [(0,12288,512),(8192,4096,512),(8192,12289,512),(8192,12288,513)] {
+        for (payload,offset,size) in [(0,12288,512),(8193,12288,512),(8192,4096,512),(8192,12289,512),(8192,12288,513)] {
             assert!(footer(payload,offset,size).is_err());
         }
     }
