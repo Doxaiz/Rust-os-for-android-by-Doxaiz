@@ -142,6 +142,7 @@ jobs:
               'avb-derived': ['avb-compact.txt', 'avb-patched.txt'],
               'generated-tree': ['generated-tree.txt', 'independent-tree.txt'],
               'upstream-avbtool': ['upstream-tool.txt'],
+              'signed-lab': ['signed-lab.txt'],
               'reviewed-file-metadata': [p.name for p in sorted(root.glob('file-*.txt'))],
           }
           for group, names in groups.items():
@@ -150,7 +151,7 @@ jobs:
                   p = root / name
                   if p.exists():
                       text = p.read_text(errors='replace')
-                      limit = 12000 if group in ('avb-original', 'generated-tree', 'upstream-avbtool') else 1500
+                      limit = 12000 if group in ('avb-original', 'generated-tree', 'upstream-avbtool', 'signed-lab') else 1500
                       if len(text) > limit:
                           half = limit // 2 - 50
                           text = text[:half] + '\n[bounded excerpt]\n' + text[-half:]
@@ -235,6 +236,6 @@ jobs:
       - name: Delete candidate from disposable runner
         if: always()
         run: |
-          rm -rf reports/ready-base/normalization/content-dumps
-          rm -f reports/ready-base/normalization/patched/UNBOOTED-NOT-FOR-FLASH.img reports/ready-base/normalization/patched/system.img
+          rm -rf reports/ready-base/normalization/content-dumps reports/ready-base/normalization/patched/ephemeral-lab-keys
+          rm -f reports/ready-base/normalization/patched/UNBOOTED-NOT-FOR-FLASH.img reports/ready-base/normalization/patched/system.img reports/ready-base/normalization/patched/signed-lab.img
           rm -f reports/ready-base/candidate.img.gz reports/ready-base/candidate.img.gz.part reports/ready-base/original.raw reports/ready-base/image-experiment/UNBOOTED-NOT-FOR-FLASH.img reports/ready-base/normalization/UNBOOTED-NOT-FOR-FLASH.img

@@ -361,6 +361,8 @@ fn upstream_lab_check(image:&Path, report:&str)->Result<String,String> {
         }
         if sha(name)?!=baseline {return Err("container SHA differs after restoring negative mutations".into());}
         let restored=command("python3",&[tool,"verify_image","--image",name])?;
+        let signed = signed_lab_check(image,tool,name)?;
+        write_probe_file(&image.parent().and_then(Path::parent).ok_or("lab report parent")?.join("signed-lab.txt"), signed.as_bytes())?;
         negative.push_str("restored_container_sha256_equal=true\nrestored_verify_image_exit=0\n");
         let mut file=File::open(image).map_err(|e|e.to_string())?;
         file.seek(SeekFrom::End(-64)).map_err(|e|e.to_string())?;
@@ -371,6 +373,48 @@ fn upstream_lab_check(image:&Path, report:&str)->Result<String,String> {
         Ok(format!("scope=unsigned-lab-container-upstream-cross-check-not-trust\navbtool_commit=5b9967317241775cdf985c9236741ac4243de420\navbtool_sha256=2f8dfbf118e37566d8e3cf54fa252614955b7acc12c233a6b232068a3fae8f9f\nlab_container_bytes={}\ninfo_image_exit=0\nverify_image_exit=0\nalgorithm=NONE\nimage_signed=false\nfec_created=false\ndevice_trust_verified=false\nboot_approved=false\nrelease_approved=false\nNEGATIVE CASES\n{negative}UPSTREAM INFO\n{info}UPSTREAM VERIFY\n{verify}UPSTREAM RESTORED VERIFY\n{restored}",expected+8192))
     })();
     fs::remove_file(alias).map_err(|e|e.to_string())?;result
+}
+
+// Ephemeral signing experiment for metadata ONLY. Not a release key/package.
+fn signed_lab_check(image:&Path,tool:&str,system_alias:&str)->Result<String,String> {
+    use std::os::unix::fs::DirBuilderExt;
+    let parent=image.parent().ok_or("lab image parent missing")?;
+    let keys=parent.join("ephemeral-lab-keys");
+    fs::DirBuilder::new().mode(0o700).create(&keys).map_err(|e|e.to_string())?;
+    let signed=parent.join("signed-lab.img");
+    let result=(|| {
+        let key=keys.join("correct.pem");let wrong=keys.join("wrong.pem");
+        let key_str=key.to_str().ok_or("UTF-8 key path")?;
+        let wrong_str=wrong.to_str().ok_or("UTF-8 wrong key path")?;
+        for path in [key_str,wrong_str] {
+            command("openssl",&["genpkey","-algorithm","RSA","-pkeyopt","rsa_keygen_bits:2048","-out",path])?;
+        }
+        let signed_str=signed.to_str().ok_or("UTF-8 signed fixture path")?;
+        command("python3",&[tool,"make_vbmeta_image","--include_descriptors_from_image",system_alias,
+            "--algorithm","SHA256_RSA2048","--key",key_str,"--output",signed_str,
+            "--internal_release_string","DoxaizOS EPHEMERAL SIGNED LAB NOT FOR FLASH"])?;
+        let metadata=fs::read(&signed).map_err(|e|e.to_string())?;
+        if metadata.len()>16384 {return Err("signed lab vbmeta exceeds size bound".into());}
+        let rust_auth=crate::authentication::verify(&metadata)?;
+        let info=command("python3",&[tool,"info_image","--image",signed_str])?;
+        let correct=command("python3",&[tool,"verify_image","--image",signed_str,"--key",key_str])?;
+        let baseline=sha(signed_str)?;
+        let output=Command::new("timeout").args(["120s","python3",tool,"verify_image","--image",signed_str,"--key",wrong_str])
+            .env("LC_ALL","C").output().map_err(|e|e.to_string())?;
+        if output.stdout.len()>65536 || output.stderr.len()>65536 {return Err("wrong-key diagnostics exceed bound".into());}
+        let diagnostic=format!("{}{}",String::from_utf8_lossy(&output.stdout),String::from_utf8_lossy(&output.stderr));
+        if !expected_corruption_refusal(output.status.code(),&diagnostic,"embedded public key does not match given key") {
+            return Err(format!("wrong expected key was not semantically rejected: {:?}",output.status.code()));
+        }
+        let corrupt=upstream_corruption_case(&signed,tool,signed_str,"signed-vbmeta-signature",288,"signature check failed")?;
+        if sha(signed_str)?!=baseline {return Err("signed metadata SHA not restored after signature mutation".into());}
+        command("python3",&[tool,"verify_image","--image",signed_str,"--key",key_str])?;
+        Ok(format!("scope=ephemeral-key-signed-lab-metadata-not-device-trust\nmetadata_bytes={}\nmetadata_sha256={baseline}\nalgorithm=SHA256_RSA2048\ncorrect_expected_key_verify_exit=0\nwrong_expected_key_verify_exit=1\nsignature_corruption_rejected=true\nrestored_metadata_sha_equal=true\nrestored_expected_key_verify_exit=0\nkey_generated_only_for_lab=true\nupstream_test_key_used=false\nrelease_key_created=false\nkeys_retained=false\nsigned_metadata_retained=false\ndevice_key_trust_verified=false\nboot_approved=false\nrelease_approved=false\nRUST AUTHENTICATION\n{rust_auth}UPSTREAM INFO\n{info}UPSTREAM EXPECTED KEY VERIFY\n{correct}WRONG KEY DIAGNOSTIC\n{diagnostic}SIGNATURE MUTATION\n{corrupt}",metadata.len()))
+    })();
+    let removed_signed=if signed.exists() {fs::remove_file(&signed).map_err(|e|e.to_string())} else {Ok(())};
+    // Delete private lab keys even if any verification failed. Never artifacts.
+    let removed_keys=fs::remove_dir_all(&keys).map_err(|e|e.to_string());
+    removed_signed?;removed_keys?;result
 }
 
 fn expected_corruption_refusal(code:Option<i32>,text:&str,marker:&str)->bool {
