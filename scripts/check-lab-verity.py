@@ -77,6 +77,8 @@ def main():
     for line in report.read_text().splitlines():
         if '=' in line:
             key, value = line.split('=', 1)
+            if key not in {'payload_bytes', 'tree_bytes', 'tree_offset', 'salt_hex', 'root_digest_hex'}:
+                continue
             if key in facts and facts[key] != value:
                 raise ValueError('conflicting report fields')
             facts[key] = value
