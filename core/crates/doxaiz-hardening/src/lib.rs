@@ -6,6 +6,7 @@ pub mod image;
 mod content;
 mod xattrs;
 mod avb;
+mod avb_descriptors;
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};

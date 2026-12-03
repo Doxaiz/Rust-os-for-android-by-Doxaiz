@@ -55,6 +55,16 @@ pub(crate) fn inspect(path: &Path) -> Result<String, String> {
             file.seek(SeekFrom::Start(value.offset)).map_err(|e| e.to_string())?;
             let mut data = [0u8;256]; file.read_exact(&mut data).map_err(|e| e.to_string())?;
             report.push_str(&header(&data, value.size)?);
+            let auth = be64(&data, 12);
+            let descriptor_offset = be64(&data, 96);
+            let descriptor_size = be64(&data, 104);
+            if descriptor_size > 1024 * 1024 { return Err("descriptor audit exceeds bound".into()); }
+            let offset = value.offset.checked_add(256).and_then(|v| v.checked_add(auth))
+                .and_then(|v| v.checked_add(descriptor_offset)).ok_or("descriptor absolute offset overflow")?;
+            file.seek(SeekFrom::Start(offset)).map_err(|e| e.to_string())?;
+            let mut descriptors = vec![0u8; descriptor_size as usize];
+            file.read_exact(&mut descriptors).map_err(|e| e.to_string())?;
+            report.push_str(&crate::avb_descriptors::inspect(&descriptors, len)?);
         }
     }
     Ok(report)

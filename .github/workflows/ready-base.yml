@@ -123,7 +123,8 @@ jobs:
               'resize': ['resize.stdout.txt', 'resize.stderr.txt', 'shrink.stdout.txt', 'shrink.stderr.txt', 'shrink.exit.txt'],
               'unshare': ['unshare.stdout.txt', 'unshare.stderr.txt'],
               'fsck': ['final-fsck.stdout.txt', 'final-fsck.stderr.txt'],
-              'avb': ['avb-original.txt', 'avb-compact.txt', 'avb-patched.txt'],
+              'avb-original': ['avb-original.txt'],
+              'avb-derived': ['avb-compact.txt', 'avb-patched.txt'],
               'reviewed-file-metadata': [p.name for p in sorted(root.glob('file-*.txt'))],
           }
           for group, names in groups.items():
@@ -132,8 +133,10 @@ jobs:
                   p = root / name
                   if p.exists():
                       text = p.read_text(errors='replace')
-                      if len(text) > 1500:
-                          text = text[:700] + '\n[bounded excerpt]\n' + text[-700:]
+                      limit = 12000 if group == 'avb-original' else 1500
+                      if len(text) > limit:
+                          half = limit // 2 - 50
+                          text = text[:half] + '\n[bounded excerpt]\n' + text[-half:]
                       parts.append(name + '\n' + text)
               text = '\n'.join(parts)
               if text:
