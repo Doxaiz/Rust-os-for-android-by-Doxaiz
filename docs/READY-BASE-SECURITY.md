@@ -416,3 +416,19 @@ Rust дополнительно проверяет ext4 magic, block size, block
 **Что ещё НЕ создано:** vbmeta, AVB footer, FEC parity, подпись или delivery bundle. Image **не подписывался** ни upstream test key, ни собственным release key. Доверие bootloader, rollback/partition policy и загрузка не проверялись. Новый файл — лишь payload+tree, не AVB-валидный или installable пакет. Обе image copies удалены после diagnostics, сохранены только небольшие отчёты. Открытый AVB release-blocker сохраняется.
 
 Следующий gate — независимый cross-check генерации/записанного tree и отдельное построение lab vbmeta структуры с явным отсутствием доверенной подписи, без ослабления release acceptance. Готовность **25–30%**, RAM/скорость/boot не измерены.
+
+## Независимая проверка реального нового дерева: Python/hashlib PASS
+
+[Run **47134989444**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47134989444), source 2818bc7, **SUCCESS**. [Full CI 47134989574](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47134989574) SUCCESS. [Точное evidence](evidence/independent-tree-47134989444.json).
+
+Ранее генератор/проверка разделяли Rust primitives. Теперь до удаления patched+tree copy Rust запускает отдельный read-only **test oracle** `scripts/check-lab-verity.py`: Python/hashlib не импортирует Rust-код и не использует рассчитанные Rust hash-level buffers. Основной production/host pipeline остаётся Rust-first; Python — именно независимая проверочная реализация.
+
+Reference самостоятельно выводит размеры/offsets уровней из geometry, читает payload blocks с диска, пересчитывает каждый stored tree block с salt-prefixed SHA256, включая нулевой padding, и проверяет верхний root. Upper-level input читается из уже проверенных stored lower levels. Память ограничена блоками, не всем image/tree. Проверяются geometry/report/file-size bounds, отсутствие конфликтующих обязательных report fields, exact reads. Это не вызов avbtool, но отдельная реализация layout/hash проверки; не независимый источник доверия ключам/metadata.
+
+**Реальный результат:** **2055127040 payload bytes**, **16187392 tree bytes**, **3 уровня**; `stored_tree_matches_independent_reference=true`, `root_matches_independent_reference=true`, `shares_rust_tree_implementation=false`. Rust verifier также PASS, payload prefix после append неизменен. Root конкретного run сохранён в evidence, не обещается одинаковым между normalization runs.
+
+Python reference использует geometry/salt/root из лабораторного отчёта: он проверяет согласованность данных, но не аутентичность отчёта или подпись. Нет vbmeta/footer/FEC/signature/device-chain/boot acceptance. Полный pipeline preservation/minimize/439-byte narrow patch проверен повторно; copies/dumps удалены, installable image не опубликован.
+
+Тесты Python покрывают payload/tree/padding/root corruption, неверную geometry, truncation, двухуровневый layout; CLI regression отдельно проверяет multi-scope report и отказ при конфликте обязательных полей. При добавлении обнаружена неоднозначность общего `scope` в multi-section report: исправлена до итогового run, устаревший run 47134923944 явно отменён. В отчёте не объявляется его успех или причина неслучившегося завершения.
+
+**Следующий gate:** lab vbmeta descriptor/container для нового дерева, с явным unsigned/untrusted статусом и отдельной независимой структурной проверкой; не использовать общедоступный signing key и не ослаблять boot/release gates. Готовность **25–30%**, реальная загрузка/RAM/скорость всё ещё не подтверждены.

@@ -3,6 +3,9 @@ import hashlib
 import importlib.util
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
+import json
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'check-lab-verity.py'
@@ -27,6 +30,17 @@ class LabVerityTests(unittest.TestCase):
             image = Path(directory) / 'lab.img'
             image.write_bytes(original)
             self.assertTrue(module.verify(image, facts)['root_matches_independent_reference'])
+            # Actual CLI report contains multiple scope blocks. Only required
+            # geometry fields participate in conflicting-duplicate checks.
+            report = Path(directory) / 'generated-tree.txt'
+            report.write_text('scope=generator\n' + ''.join(f'{k}={v}\n' for k, v in facts.items()) + 'scope=rust-verifier\n')
+            cli = subprocess.run([sys.executable, str(SCRIPT), str(image), str(report)], capture_output=True, text=True)
+            self.assertEqual(cli.returncode, 0, cli.stderr)
+            self.assertTrue(json.loads(cli.stdout)['stored_tree_matches_independent_reference'])
+            report.write_text(report.read_text() + 'payload_bytes=4096\n')
+            cli = subprocess.run([sys.executable, str(SCRIPT), str(image), str(report)], capture_output=True, text=True)
+            self.assertNotEqual(cli.returncode, 0)
+            self.assertIn('conflicting report fields', cli.stderr)
             for position in (0, len(payload), len(original) - 1):
                 changed = bytearray(original)
                 changed[position] ^= 1

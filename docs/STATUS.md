@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последний laboratory AVB preparation result
+## Последний независимый laboratory tree check
+
+**47134989444 SUCCESS:** отдельный Python/hashlib oracle независимо от Rust implementation проверил **2055127040 payload bytes / 16187392 tree bytes / 3 уровня** нового дерева изменённой копии: stored levels/root PASS. [Evidence](evidence/independent-tree-47134989444.json). Это consistency, не подписанный AVB bundle/device trust. Копии удалены, vbmeta/footer/FEC/signature/boot отсутствуют; **25–30%**.
+
+## Предыдущий laboratory AVB preparation result
 
 **47131073224 SUCCESS:** Rust создал новое SHA-256 дерево для уже patched compacted payload: **2055127040 payload bytes + 16187392 tree bytes = 2071314432 bytes**. Все 3 stored levels/root повторно проверены, payload prefix SHA неизменен при append. [Evidence](evidence/generated-tree-47131073224.json). Это **не AVB package**: vbmeta/footer/FEC/signature не созданы, boot/device trust/partition fit неизвестны. Копии удалены, no installable output; **25–30%**.
 
