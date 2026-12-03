@@ -79,8 +79,11 @@ pub(crate) fn append_lab_tree(path: &std::path::Path) -> Result<String,String> {
         return Err("laboratory tree output size mismatch".into());
     }
     let verified=verify(&mut file,payload,payload,tree_bytes as u64,&salt,&root)?;
+    let lab_metadata=crate::lab_vbmeta::build(payload,tree_bytes as u64,&salt,&root)?;
+    let metadata_tree=crate::avb_descriptors::verify_system_tree(&lab_metadata[256..],&mut file)?;
+    if !metadata_tree.contains("root_digest_matches_recomputed=true") { return Err("lab descriptor verification incomplete".into()); }
     let hex=|b:&[u8]|->String {b.iter().map(|v|format!("{v:02x}")).collect()};
-    Ok(format!("scope=generated-tree-for-patched-laboratory-copy-not-avb-package\npayload_bytes={payload}\ntree_offset={payload}\ntree_bytes={tree_bytes}\nfile_bytes={}\npayload_prefix_unchanged=true\nsalt_hex={}\nroot_digest_hex={}\nvbmeta_created=false\navb_footer_created=false\nimage_signed=false\nfec_created=false\npartition_fit_verified=false\nrelease_approved=false\n{verified}",payload+tree_bytes as u64,hex(&salt),hex(&root)))
+    Ok(format!("scope=generated-tree-for-patched-laboratory-copy-not-avb-package\npayload_bytes={payload}\ntree_offset={payload}\ntree_bytes={tree_bytes}\nfile_bytes={}\npayload_prefix_unchanged=true\nsalt_hex={}\nroot_digest_hex={}\nunsigned_lab_vbmeta_created=true\nunsigned_lab_vbmeta_hex={}\nvbmeta_algorithm=NONE\nvbmeta_signature_present=false\navb_footer_created=false\nimage_signed=false\nfec_created=false\npartition_fit_verified=false\nrelease_approved=false\n{verified}",payload+tree_bytes as u64,hex(&salt),hex(&root),hex(&lab_metadata)))
 }
 fn prefix_sha(file:&mut File, mut count:u64)->Result<[u8;32],String> {
     let mut h=Sha256::new();let mut buffer=[0u8;65536];
