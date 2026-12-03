@@ -293,6 +293,9 @@ pub fn normalize_experiment(input: &Path, output: &Path) -> Result<(), String> {
                 patched_image.to_str().ok_or("UTF-8 patched image path required")?,
                 report_path.to_str().ok_or("UTF-8 report path required")?])
         })();
+        let upstream_tool = if independent_tree.is_ok() {
+            upstream_lab_check(&patched_image, lab_tree.as_ref().map(String::as_str).unwrap_or(""))
+        } else { Err("independent tree check did not complete".to_owned()) };
         if fs::symlink_metadata(&patched_image).is_ok() {
             fs::remove_file(&patched_image).map_err(|e| e.to_string())?;
         }
@@ -300,6 +303,7 @@ pub fn normalize_experiment(input: &Path, output: &Path) -> Result<(), String> {
         write_probe_file(&output.join("avb-patched.txt"), avb_patched?.as_bytes())?;
         lab_tree?;
         write_probe_file(&output.join("independent-tree.txt"), independent_tree?.as_bytes())?;
+        write_probe_file(&output.join("upstream-tool.txt"), upstream_tool?.as_bytes())?;
         let patch_report = fs::read(patched_dir.join("result.txt")).map_err(|e| e.to_string())?;
         write_probe_file(&output.join("patch-experiment.txt"), &patch_report)?;
         Ok(hash)
@@ -315,6 +319,47 @@ pub fn normalize_experiment(input: &Path, output: &Path) -> Result<(), String> {
     // No large invalid or unbooted output survives the host diagnostic.
     fs::remove_file(&target).map_err(|e| e.to_string())?;
     result.map(|_| ())
+}
+
+// Temporary unsigned full LAB layout. Original / compact baseline untouched.
+fn upstream_lab_check(image:&Path, report:&str)->Result<String,String> {
+    let tool="reports/ready-base/upstream-avbtool.py";
+    if sha(tool)?!="2f8dfbf118e37566d8e3cf54fa252614955b7acc12c233a6b232068a3fae8f9f" {
+        return Err("upstream avbtool checksum mismatch".into());
+    }
+    let field=|key:&str|->Result<&str,String> {
+        report.lines().find_map(|line|line.strip_prefix(key)).ok_or_else(||format!("missing lab report {key}"))
+    };
+    let encoded=field("unsigned_lab_vbmeta_hex=")?;
+    if encoded.len()!=1024 {return Err("lab metadata must be exactly 512 bytes".into());}
+    let bytes:Vec<u8>=(0..encoded.len()).step_by(2).map(|i|u8::from_str_radix(&encoded[i..i+2],16).map_err(|e|e.to_string())).collect::<Result<_,_>>()?;
+    let payload=field("payload_bytes=")?.parse::<u64>().map_err(|e|e.to_string())?;
+    let expected=field("file_bytes=")?.parse::<u64>().map_err(|e|e.to_string())?;
+    let mut file=OpenOptions::new().read(true).append(true).open(image).map_err(|e|e.to_string())?;
+    if file.metadata().map_err(|e|e.to_string())?.len()!=expected {return Err("lab pre-footer length mismatch".into());}
+    let footer=crate::lab_vbmeta::footer(payload,expected,512)?;
+    let mut metadata_block=[0u8;4096];metadata_block[..512].copy_from_slice(&bytes);
+    let mut footer_block=[0u8;4096];footer_block[4032..].copy_from_slice(&footer);
+    file.write_all(&metadata_block).map_err(|e|e.to_string())?;
+    file.write_all(&footer_block).map_err(|e|e.to_string())?;
+    file.sync_all().map_err(|e|e.to_string())?;drop(file);
+    // Upstream resolves a descriptor named system using sibling system.img.
+    // New hardlink only to our disposable owned image, never image filenames.
+    let alias=image.parent().ok_or("missing lab parent")?.join("system.img");
+    fs::hard_link(image,&alias).map_err(|e|e.to_string())?;
+    let result=(|| {
+        let name=alias.to_str().ok_or("UTF-8 lab alias required")?;
+        let info=command("python3",&[tool,"info_image","--image",name])?;
+        let verify=command("python3",&[tool,"verify_image","--image",name])?;
+        let mut file=File::open(image).map_err(|e|e.to_string())?;
+        file.seek(SeekFrom::End(-64)).map_err(|e|e.to_string())?;
+        let mut tail=[0;64];file.read_exact(&mut tail).map_err(|e|e.to_string())?;
+        if tail!=footer || file.metadata().map_err(|e|e.to_string())?.len()!=expected+8192 {
+            return Err("lab footer/size readback mismatch".into());
+        }
+        Ok(format!("scope=unsigned-lab-container-upstream-cross-check-not-trust\navbtool_commit=5b9967317241775cdf985c9236741ac4243de420\navbtool_sha256=2f8dfbf118e37566d8e3cf54fa252614955b7acc12c233a6b232068a3fae8f9f\nlab_container_bytes={}\ninfo_image_exit=0\nverify_image_exit=0\nalgorithm=NONE\nimage_signed=false\nfec_created=false\ndevice_trust_verified=false\nboot_approved=false\nrelease_approved=false\nUPSTREAM INFO\n{info}UPSTREAM VERIFY\n{verify}",expected+8192))
+    })();
+    fs::remove_file(alias).map_err(|e|e.to_string())?;result
 }
 
 // Scope: one 4096-byte-block ext4 filesystem exactly filling a host file.

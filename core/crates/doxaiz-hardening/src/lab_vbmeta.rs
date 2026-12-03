@@ -25,6 +25,13 @@ pub(crate) fn build(payload:u64,tree:u64,salt:&[u8],root:&[u8])->Result<Vec<u8>,
     crate::avb_descriptors::inspect(&blob[256..],payload.checked_add(tree).ok_or("lab size overflow")?)?;
     Ok(blob)
 }
+pub(crate) fn footer(payload:u64,offset:u64,size:u64)->Result<[u8;64],String> {
+    if payload==0 || offset<payload || offset%4096!=0 || size!=512 {return Err("unsupported lab footer geometry".into());}
+    let mut bytes=[0u8;64];bytes[..4].copy_from_slice(b"AVBf");
+    put32(&mut bytes,4,1);put64(&mut bytes,12,payload);put64(&mut bytes,20,offset);put64(&mut bytes,28,size);
+    Ok(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
