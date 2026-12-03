@@ -531,6 +531,9 @@ mod tests {
         }
         assert!(!expected_corruption_refusal(Some(1),"unrelated failure","hashtree"));
         assert!(expected_corruption_refusal(Some(1),"Given image does not look like a vbmeta image","vbmeta"));
+        assert!(expected_corruption_refusal(Some(1),"Embedded public key does not match given key.","embedded public key does not match given key"));
+        assert!(expected_corruption_refusal(Some(1),"Signature check failed for SHA256_RSA2048", "signature check failed"));
+        assert!(!expected_corruption_refusal(Some(124),"Signature check failed", "signature check failed"));
     }
 
     #[test]

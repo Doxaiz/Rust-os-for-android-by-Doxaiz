@@ -68,3 +68,7 @@
 ## Применение corruption-примеров на нашем реальном контейнере
 
 [Run 47141381985](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47141381985) SUCCESS: по мотивам upstream `VerifyImageWithHashAndHashtreeCorruptHashtree`/root/metadata негативных тестов Rust отдельно изменил payload/tree/root/footer и получил **четыре семантических отказа exit 1**. Затем байты восстановлены, полный SHA совпал и проверка снова exit 0. [Evidence](evidence/upstream-negative-47141381985.json). Это реальный hosted test, не лишь прочитанный пример; не проверка подписи или boot.
+
+## Практическое применение expected-key/signature примеров
+
+[Run 47156991103](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47156991103) SUCCESS: применены идеи `VerifyImageOtherKeyMatching`, `VerifyImageOtherKeyNotMatching`, `VerifyImageBrokenSignature`. Случайный одноразовый lab key подписал отдельный descriptor metadata fixture; correct expected key → exit 0, wrong key → exit 1, signature mutation → exit 1, восстановление SHA + correct key → exit 0. Rust authentication дополнительно подтвердил digest/RSA. [Evidence](evidence/signed-lab-47156991103.json). Это не device trust и не signed system image; ephemeral keys/fixture удалены, upstream test key не использовался.

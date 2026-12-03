@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последний negative-control результат
+## Последний signed lab metadata результат
+
+**47156991103 SUCCESS:** отдельный **1408-byte SHA256_RSA2048 lab vbmeta** подписан случайным одноразовым ключом. Rust digest/RSA PASS; upstream correct expected key PASS, wrong key FAIL, signature mutation FAIL, восстановление metadata SHA и correct-key verify PASS. [Evidence](evidence/signed-lab-47156991103.json). Keys/fixture/copies удалены, release key не создан, device trust/boot не проверены. **System container остаётся unsigned**, standalone fixture не добавлялся в него. Не installable firmware; **25–30%**.
+
+## Предыдущий negative-control результат
 
 **47141381985 SUCCESS:** upstream avbtool отверг четыре отдельные мутации реального unsigned lab container — payload/tree/root/footer (каждая exit 1 с ожидаемой причиной). Байты восстановлены, полный container SHA совпал, повторный verify exit 0. [Evidence](evidence/upstream-negative-47141381985.json). Это corruption detection, не trusted authentication/boot. Copies удалены, unsigned release не выпускается; **25–30%**.
 

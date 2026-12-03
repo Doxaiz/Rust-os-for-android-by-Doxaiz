@@ -482,3 +482,27 @@ Rust tests покрывают algorithm/auth/key/disable flags и geometry/lengt
 **Чего это не доказывает:** unsigned контейнер остаётся без аутентификации. Проверки ловят несогласованные повреждения, но согласованная пересборка payload+tree+root злоумышленником тоже могла бы пройти. Это не замена подписи/доверенного ключа/rollback/device-chain и не проверка libavb в bootloader, FEC parity, Android boot или RAM/latency.
 
 Устаревший повторный run 47141148153 явно отменён ради текущего теста; его успех/неуспех не используется как evidence. Все положительные preservation/minimize/patch/tree checks также пройдены. Следующий gate — отдельно определить модель подписанного lab bundle/доверия и delivery acceptance, не использовать upstream публичный signing key и не выпускать unsigned image как прошивку. Готовность **25–30%**.
+
+## Одноразово подписанный lab vbmeta: правильный ключ PASS, чужой ключ и битая подпись FAIL
+
+[Run **47156991103**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47156991103), source 7ce2c87, **SUCCESS**. [Full CI 47156990921](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47156990921) SUCCESS. [Evidence с полными результатами и только публичными fingerprints](evidence/signed-lab-47156991103.json).
+
+Rust pipeline после всех предыдущих проверок генерирует **два новых случайных одноразовых RSA2048 key** для теста: correct и wrong. Закреплённый upstream avbtool создаёт **отдельный** signed metadata fixture из hashtree descriptor изменённого payload. Это **не** signing исходным публичным upstream test key и **не** release provisioning. Алгоритм — SHA256_RSA2048, flags=0, release string `DoxaizOS EPHEMERAL SIGNED LAB NOT FOR FLASH`.
+
+| Проверка | Реальный результат |
+| --- | --- |
+| Standalone signed metadata | **1408 bytes**: header 256 + auth 320 + aux 832 |
+| Rust header+aux digest / RSA signature | **PASS** для встроенного public key |
+| Upstream verify с явно указанным correct expected key | **exit 0**, signature + system tree PASS |
+| Upstream verify с другим independently generated key | **exit 1**, `Embedded public key does not match given key` |
+| Инвертирован byte 288 в RSA signature | **exit 1**, `Signature check failed` |
+| Восстановленная metadata SHA | **равна baseline** |
+| Повторный verify с correct expected key | **exit 0** |
+
+Таким образом проверена не только согласованность unsigned структуры, но и **аутентификация descriptor/root отдельным lab-ключом и отказ на чужом expected key**. До подписанного fixture также прошли original authentication/tree, normalization preservation, minimize, narrow 439-byte patch, независимый tree oracle, unsigned full container и четыре corruption controls.
+
+**Границы:** standalone signed metadata описывает `system.img` в disposable sibling alias. Подписанный fixture **не добавлялся в system image**: appended system footer/vbmeta предыдущего этапа остаются unsigned. Это тест механизма, не готовый signed firmware bundle. Correct expected key создан в том же эксперименте, не взят из независимого device trust store. Это не означает, что bootloader Redmi 9A принимает ключ; rollback/vendor/partition fit/FEC/runtime ещё не проверены.
+
+Private lab keys создаются в каталоге mode 0700, не печатаются и не входят в artifact paths. После завершения/ошибки helper удаляет оба ключа и signed fixture, а workflow `always` cleanup дополнительно удаляет их при прерывании pipeline. Это файловое удаление на disposable runner, **не** заявление о secure erase, hardware-backed signing или защищённом хранении release secrets. В evidence сохраняются только fingerprints и diagnostics, не ключевой материал. Release key не создавался, публичный upstream test key не применялся.
+
+Следующий gate — явное разделение lab/release artifact policy и отрицательные delivery-gates для unsigned/untrusted/непроверенных образов до возможной упаковки, затем проверяемая стратегия реальной загрузки. Ни signatures PASS, ни expected-key PASS не заменяют device trust. Установочный образ не выпущен, copies/keys удалены, boot/RAM/скорость не измерены. **Готовность 25–30%**.
