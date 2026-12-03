@@ -438,17 +438,19 @@ fn signed_container_check(image:&Path,tool:&str,name:&str,key:&str,metadata:&[u8
         let info=command("python3",&[tool,"info_image","--image",name])?;
         let verify=command("python3",&[tool,"verify_image","--image",name,"--key",key])?;
         let auth=crate::avb::inspect(image)?;
+        write_probe_file(&image.parent().and_then(Path::parent).ok_or("signed report parent missing")?.join("signed-container-rust-inspection.txt"),auth.as_bytes())?;
+        let auth_summary=auth.lines().filter(|line| ["vbmeta_authentication_digest_matches=", "vbmeta_rsa2048_signature_valid_with_embedded_key=", "embedded_spki_sha256=", "matches_known_upstream_avb_test_public_key=", "stored_tree_matches_recomputed=", "root_digest_matches_recomputed="].iter().any(|key|line.starts_with(key))).collect::<Vec<_>>().join("\n");
         let signed_sha=sha(name)?;
         let corrupt=upstream_corruption_case(image,tool,name,"container-signature",offset+288,"signature check failed")?;
         if sha(name)?!=signed_sha {return Err("signed container not restored after signature mutation".into());}
         command("python3",&[tool,"verify_image","--image",name,"--key",key])?;
-        Ok(format!("scope=complete-ephemeral-signed-lab-container-not-device-trust\ncontainer_bytes={len}\nvbmeta_offset={offset}\nvbmeta_bytes={}\ncontainer_sha256={signed_sha}\nalgorithm=SHA256_RSA2048\nexpected_lab_key_verify_exit=0\nrust_auth_and_tree_check_passed=true\nsignature_mutation_rejected=true\nsigned_sha_restored_after_mutation=true\nrestored_signed_verify_exit=0\nrelease_key_created=false\ndevice_trust_verified=false\nboot_approved=false\nrelease_approved=false\nUPSTREAM INFO\n{info}UPSTREAM EXPECTED KEY VERIFY\n{verify}CONTAINER SIGNATURE NEGATIVE\n{corrupt}RUST INSPECTION\n{auth}",metadata.len()))
+        Ok(format!("scope=complete-ephemeral-signed-lab-container-not-device-trust\ncontainer_bytes={len}\nvbmeta_offset={offset}\nvbmeta_bytes={}\ncontainer_sha256={signed_sha}\nalgorithm=SHA256_RSA2048\nexpected_lab_key_verify_exit=0\nrust_auth_and_tree_check_passed=true\nsignature_mutation_rejected=true\nsigned_sha_restored_after_mutation=true\nrestored_signed_verify_exit=0\nrelease_key_created=false\ndevice_trust_verified=false\nboot_approved=false\nrelease_approved=false\nUPSTREAM INFO\n{info}UPSTREAM EXPECTED KEY VERIFY\n{verify}CONTAINER SIGNATURE NEGATIVE\n{corrupt}RUST INSPECTION SUMMARY\n{auth_summary}\n",metadata.len()))
     })();
     // Always restore the prior unsigned LAB layout; caller later unlinks it.
     file.seek(SeekFrom::Start(offset)).map_err(|e|e.to_string())?;
     file.write_all(&backup).map_err(|e|e.to_string())?;file.sync_all().map_err(|e|e.to_string())?;
     if sha(name)?!=before {return Err("whole container SHA not restored after signed-layout experiment".into());}
-    result.map(|report|format!("{report}original_unsigned_container_sha_restored=true\n"))
+    result.map(|report|format!("original_unsigned_container_sha_restored=true\n{report}"))
 }
 
 fn expected_corruption_refusal(code:Option<i32>,text:&str,marker:&str)->bool {
