@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последний unsigned laboratory metadata check
+## Последний upstream cross-check и исследование примеров
+
+**47140099298 SUCCESS:** полный unsigned lab container **2071322624 bytes** (payload+tree+metadata+footer) принят закреплённым upstream avbtool: `info_image`/`verify_image` exit 0, SHA256 system tree PASS. Algorithm=NONE, **никакой доверенной подписи/boot approval**. [Evidence](evidence/upstream-avbtool-47140099298.json), [изученные upstream-примеры и неприменимые TODO stubs](AVB-UPSTREAM-EXAMPLES.md). Copies удалены, installable release отсутствует; **25–30%**.
+
+## Предыдущий unsigned laboratory metadata check
 
 **47136642340 SUCCESS:** Rust сформировал **512-byte unsigned AVB0 fixture**, algorithm=NONE/auth=0/no key, flags=0; descriptor `system` указывает на новое дерево. Независимый Python parser подтвердил geometry/salt/root и tree consistency. [Evidence](evidence/unsigned-vbmeta-47136642340.json). Это только диагностические metadata bytes, **не vbmeta.img/подписанный AVB bundle**: footer/FEC/signature/device trust/boot отсутствуют, image copies удалены; **25–30%**.
 

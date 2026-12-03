@@ -45,4 +45,18 @@ mod tests {
         assert!(build(8193,4096,&[1;32],&[2;32]).is_err());
         assert!(build(8192,4096,&[1;31],&[2;32]).is_err());
     }
+    #[test]
+    fn footer_big_endian_fields_and_geometry_are_explicit() {
+        let bytes=footer(8192,12288,512).unwrap();
+        assert_eq!(&bytes[..4],b"AVBf");
+        assert_eq!(u32::from_be_bytes(bytes[4..8].try_into().unwrap()),1);
+        for (offset,value) in [(12,8192u64),(20,12288),(28,512)] {
+            assert_eq!(u64::from_be_bytes(bytes[offset..offset+8].try_into().unwrap()),value);
+        }
+        assert!(bytes[36..].iter().all(|v|*v==0));
+        for (payload,offset,size) in [(0,12288,512),(8192,4096,512),(8192,12289,512),(8192,12288,513)] {
+            assert!(footer(payload,offset,size).is_err());
+        }
+    }
+
 }

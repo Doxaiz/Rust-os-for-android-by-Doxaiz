@@ -454,3 +454,10 @@ Fixture **не добавлен в image и не сохранён как flashab
 Rust tests покрывают algorithm/auth/key/disable flags и geometry/length refusal. Python tests независимо строят synthetic fixture и отвергают изменения algorithm, flags, descriptor tag/geometry, FEC, partition name, salt/root, padding. Это не сертификат совместимости libavb и не проверка подписи: **unsigned означает отсутствие аутентификации**, а не безопасный способ обойти проверку загрузки.
 
 **Открыто:** полный lab AVB layout/footer и независимый upstream-tool cross-check, FEC (если выбран), подписанная аутентификация с корректной моделью ключей, device trust/rollback/vendor/partition fit, реальная загрузка. Общедоступный upstream test signing key не использовался. Не следует прошивать diagnostics fixture или доверять ему как release. Готовность **25–30%**, performance не измерен.
+
+
+## Полный unsigned lab container и upstream avbtool PASS
+
+Реальный run **47140099298** SUCCESS, full CI **47140099525** SUCCESS: Rust построил appended metadata+footer layout, закреплённый upstream avbtool `info_image`/`verify_image` завершился exit 0 и подтвердил footer, NONE vbmeta и SHA-256 system tree. Полный lab file **2071322624 bytes**, payload **2055127040**, tree **16187392**, overhead metadata/footer **8192**. Никакого ключа/подписи/FEC или disable flags не добавлено. Копия и host alias удалены; installable image не публикуется.
+
+[Исследование множества конкретных upstream-примеров, включая небезопасные TODO stubs и ограничения verify_image](AVB-UPSTREAM-EXAMPLES.md). [Точный output/evidence](evidence/upstream-avbtool-47140099298.json). **NONE PASS не равен authenticated boot или доверию устройства**. Заглушки UEFI `trust any key`/`unlocked=true` не переносились. FEC parity upstream tool здесь тоже не проверяет. Следующий gate — реальные negative corruption checks через upstream tool; подписанная модель/device chain/vendor/partition fit/boot всё ещё открыты. Готовность **25–30%**.
