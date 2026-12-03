@@ -285,12 +285,21 @@ pub fn normalize_experiment(input: &Path, output: &Path) -> Result<(), String> {
         let lab_tree = if patch_result.is_ok() {
             crate::verity::append_lab_tree(&patched_image)
         } else { Err("patch did not complete".to_owned()) };
+        let independent_tree = (|| {
+            let report = lab_tree.as_ref().map_err(|e| e.clone())?;
+            let report_path = output.join("generated-tree.txt");
+            write_probe_file(&report_path, report.as_bytes())?;
+            command("python3", &["scripts/check-lab-verity.py",
+                patched_image.to_str().ok_or("UTF-8 patched image path required")?,
+                report_path.to_str().ok_or("UTF-8 report path required")?])
+        })();
         if fs::symlink_metadata(&patched_image).is_ok() {
             fs::remove_file(&patched_image).map_err(|e| e.to_string())?;
         }
         patch_result?;
         write_probe_file(&output.join("avb-patched.txt"), avb_patched?.as_bytes())?;
-        write_probe_file(&output.join("generated-tree.txt"), lab_tree?.as_bytes())?;
+        lab_tree?;
+        write_probe_file(&output.join("independent-tree.txt"), independent_tree?.as_bytes())?;
         let patch_report = fs::read(patched_dir.join("result.txt")).map_err(|e| e.to_string())?;
         write_probe_file(&output.join("patch-experiment.txt"), &patch_report)?;
         Ok(hash)
