@@ -64,3 +64,7 @@
 `verify_image` в данной версии не проверяет FEC parity: в hashtree verify есть соответствующий TODO. Поэтому даже его PASS по исходной GSI не заменил бы FEC audit. UEFI example содержит намеренно незавершённые key/unlock/rollback callbacks — их нельзя принимать за рекомендованную безопасную конфигурацию. В проект такие заглушки не добавлены.
 
 Следующий gate: negative corruption checks именно через upstream tool на laboratory container, затем решение о модели подписанного lab/release bundle и допустимой цепочке загрузки. **25–30% готовности**, без boot/совместимости/performance proof.
+
+## Применение corruption-примеров на нашем реальном контейнере
+
+[Run 47141381985](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47141381985) SUCCESS: по мотивам upstream `VerifyImageWithHashAndHashtreeCorruptHashtree`/root/metadata негативных тестов Rust отдельно изменил payload/tree/root/footer и получил **четыре семантических отказа exit 1**. Затем байты восстановлены, полный SHA совпал и проверка снова exit 0. [Evidence](evidence/upstream-negative-47141381985.json). Это реальный hosted test, не лишь прочитанный пример; не проверка подписи или boot.

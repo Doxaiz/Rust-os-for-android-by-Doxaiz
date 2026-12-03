@@ -461,3 +461,24 @@ Rust tests покрывают algorithm/auth/key/disable flags и geometry/lengt
 Реальный run **47140099298** SUCCESS, full CI **47140099525** SUCCESS: Rust построил appended metadata+footer layout, закреплённый upstream avbtool `info_image`/`verify_image` завершился exit 0 и подтвердил footer, NONE vbmeta и SHA-256 system tree. Полный lab file **2071322624 bytes**, payload **2055127040**, tree **16187392**, overhead metadata/footer **8192**. Никакого ключа/подписи/FEC или disable flags не добавлено. Копия и host alias удалены; installable image не публикуется.
 
 [Исследование множества конкретных upstream-примеров, включая небезопасные TODO stubs и ограничения verify_image](AVB-UPSTREAM-EXAMPLES.md). [Точный output/evidence](evidence/upstream-avbtool-47140099298.json). **NONE PASS не равен authenticated boot или доверию устройства**. Заглушки UEFI `trust any key`/`unlocked=true` не переносились. FEC parity upstream tool здесь тоже не проверяет. Следующий gate — реальные negative corruption checks через upstream tool; подписанная модель/device chain/vendor/partition fit/boot всё ещё открыты. Готовность **25–30%**.
+
+## Четыре реальные отрицательные проверки upstream avbtool: все отказали
+
+[Run **47141381985**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47141381985), source d5e7b83, **SUCCESS**. [Full CI 47141381976](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47141381976) SUCCESS. [Evidence с точными offsets и API diagnostics](evidence/upstream-negative-47141381985.json).
+
+После успешного upstream `info_image`/`verify_image` на **2071322624-byte disposable unsigned container** Rust поочерёдно инвертировал **один байт**, запускал закреплённый avbtool, затем восстанавливал исходный байт:
+
+| Мутация | Offset | Реальный exit / diagnostic |
+| --- | ---: | --- |
+| Payload | 4096 | **1**, hashtree does not match descriptor |
+| Stored tree | 2055127040 | **1**, hashtree contains invalid data |
+| Root digest в descriptor | 2071314906 | **1**, hashtree does not match descriptor |
+| Footer magic | 2071322560 | **1**, Given image does not look like a vbmeta image |
+
+Каждый исходный байт восстановлен с readback. После всех четырёх проверок SHA-256 **всего контейнера** совпал с baseline до мутаций, и повторный upstream `verify_image` прошёл **exit 0**. Payload/footer/root/tree негативные контроли не касались оригинальной GSI или телефона. Source SHA прежний; copies/alias удалены.
+
+Критерий отрицательного PASS — именно exit **1** плюс ожидаемая diagnostic category, не любое nonzero. Timeout 124, signals, executable/missing Python, crash/exit 2/127/137 не считаются обнаружением повреждения; synthetic tests явно это проверяют. В следующем коде маркеры сужены от общей категории к точной фразе фактически полученной ошибки. Из-за лимитов GitHub конец большого API notice может обрезаться; четыре полных отказа и поля `restored_container_sha256_equal=true` / `restored_verify_image_exit=0` сохранены до подробного info output. Не заявляется наличие полного бесконечного/неограниченного лога.
+
+**Чего это не доказывает:** unsigned контейнер остаётся без аутентификации. Проверки ловят несогласованные повреждения, но согласованная пересборка payload+tree+root злоумышленником тоже могла бы пройти. Это не замена подписи/доверенного ключа/rollback/device-chain и не проверка libavb в bootloader, FEC parity, Android boot или RAM/latency.
+
+Устаревший повторный run 47141148153 явно отменён ради текущего теста; его успех/неуспех не используется как evidence. Все положительные preservation/minimize/patch/tree checks также пройдены. Следующий gate — отдельно определить модель подписанного lab bundle/доверия и delivery acceptance, не использовать upstream публичный signing key и не выпускать unsigned image как прошивку. Готовность **25–30%**.

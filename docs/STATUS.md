@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последний upstream cross-check и исследование примеров
+## Последний negative-control результат
+
+**47141381985 SUCCESS:** upstream avbtool отверг четыре отдельные мутации реального unsigned lab container — payload/tree/root/footer (каждая exit 1 с ожидаемой причиной). Байты восстановлены, полный container SHA совпал, повторный verify exit 0. [Evidence](evidence/upstream-negative-47141381985.json). Это corruption detection, не trusted authentication/boot. Copies удалены, unsigned release не выпускается; **25–30%**.
+
+## Предыдущий upstream cross-check и исследование примеров
 
 **47140099298 SUCCESS:** полный unsigned lab container **2071322624 bytes** (payload+tree+metadata+footer) принят закреплённым upstream avbtool: `info_image`/`verify_image` exit 0, SHA256 system tree PASS. Algorithm=NONE, **никакой доверенной подписи/boot approval**. [Evidence](evidence/upstream-avbtool-47140099298.json), [изученные upstream-примеры и неприменимые TODO stubs](AVB-UPSTREAM-EXAMPLES.md). Copies удалены, installable release отсутствует; **25–30%**.
 

@@ -353,10 +353,10 @@ fn upstream_lab_check(image:&Path, report:&str)->Result<String,String> {
         let verify=command("python3",&[tool,"verify_image","--image",name])?;
         let baseline=sha(name)?;
         let mut negative=String::new();
-        for (label,offset,marker) in [("payload",4096u64,"hashtree"),
-            ("stored-tree",payload,"hashtree"),
-            ("descriptor-root",expected+256+218,"hashtree"),
-            ("footer-magic",expected+8192-64,"vbmeta")] {
+        for (label,offset,marker) in [("payload",4096u64,"does not match descriptor"),
+            ("stored-tree",payload,"contains invalid data"),
+            ("descriptor-root",expected+256+218,"does not match descriptor"),
+            ("footer-magic",expected+8192-64,"given image does not look like a vbmeta image")] {
             negative.push_str(&upstream_corruption_case(image,tool,name,label,offset,marker)?);
         }
         if sha(name)?!=baseline {return Err("container SHA differs after restoring negative mutations".into());}
