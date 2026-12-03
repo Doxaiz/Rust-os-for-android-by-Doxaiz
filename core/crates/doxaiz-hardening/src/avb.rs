@@ -55,6 +55,10 @@ pub(crate) fn inspect(path: &Path) -> Result<String, String> {
             file.seek(SeekFrom::Start(value.offset)).map_err(|e| e.to_string())?;
             let mut data = [0u8;256]; file.read_exact(&mut data).map_err(|e| e.to_string())?;
             report.push_str(&header(&data, value.size)?);
+            file.seek(SeekFrom::Start(value.offset)).map_err(|e|e.to_string())?;
+            let mut vbmeta=vec![0u8;value.size as usize];
+            file.read_exact(&mut vbmeta).map_err(|e|e.to_string())?;
+            report.push_str(&crate::authentication::verify(&vbmeta)?);
             let auth = be64(&data, 12);
             let descriptor_offset = be64(&data, 96);
             let descriptor_size = be64(&data, 104);
