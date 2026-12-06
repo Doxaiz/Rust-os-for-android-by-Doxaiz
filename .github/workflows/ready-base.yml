@@ -31,16 +31,29 @@ jobs:
       - name: Obtain checksum-pinned upstream avbtool for independent LAB checks
         run: |
           mkdir -m 700 -p reports/ready-base
-          curl --fail --location --proto '=https' --max-time 60 --max-filesize 1048576 \
-            'https://api.github.com/repos/LineageOS/android_external_avb/contents/avbtool.py?ref=5b9967317241775cdf985c9236741ac4243de420' \
-            -o reports/ready-base/avbtool-api.json
-          python3 - <<'PY'
-          import base64, hashlib, json
+          # Download only the pinned public source, never a moving branch.
+          # No API token needed; checksum remains mandatory on both routes.
+          if curl --fail --location --proto '=https' --retry 2 --retry-delay 2 --max-time 60 --max-filesize 1048576 \
+            'https://raw.githubusercontent.com/LineageOS/android_external_avb/5b9967317241775cdf985c9236741ac4243de420/avbtool.py' \
+            -o reports/ready-base/upstream-avbtool.py; then
+            :
+          else
+            curl --fail --location --proto '=https' --retry 2 --retry-delay 2 --max-time 60 --max-filesize 1048576 \
+              'https://api.github.com/repos/LineageOS/android_external_avb/contents/avbtool.py?ref=5b9967317241775cdf985c9236741ac4243de420' \
+              -o reports/ready-base/avbtool-api.json
+            python3 - <<'PY'
+          import base64, json
           from pathlib import Path
           root = Path('reports/ready-base')
           data = base64.b64decode(json.loads((root / 'avbtool-api.json').read_text())['content'])
-          assert hashlib.sha256(data).hexdigest() == '2f8dfbf118e37566d8e3cf54fa252614955b7acc12c233a6b232068a3fae8f9f'
           (root / 'upstream-avbtool.py').write_bytes(data)
+          PY
+          fi
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          data = Path('reports/ready-base/upstream-avbtool.py').read_bytes()
+          assert hashlib.sha256(data).hexdigest() == '2f8dfbf118e37566d8e3cf54fa252614955b7acc12c233a6b232068a3fae8f9f'
           PY
       - name: Obtain exact upstream A64 Vanilla CANDIDATE, not latest or a flash recommendation
         run: |
