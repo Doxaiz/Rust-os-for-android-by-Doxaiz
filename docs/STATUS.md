@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последняя проверка допуска к выпуску
+## Последняя проверка boot-маршрута
+
+**47626481136 SUCCESS диагностики:** Rust прочитал реальный app_process32 из GSI: ELF32 ARM machine40. Нынешний бесплатный CF job — x86_64_only machine62: прямой boot этой A64 GSI на нём не подтверждается и не запускался. Это не запрет ARM emulation вообще. [Маршруты/ограничения](READY-BASE-BOOT-ROUTE.md), [evidence](evidence/boot-target-47626481136.json). Следующее исследование — готовый совместимый ARM boot kit; **25–30%**, без boot/performance claims.
+
+## Предыдущая проверка допуска к выпуску
 
 **47621575975 SUCCESS ожидаемого отказа:** Rust привязал refusal к SHA реального signed LAB image (2071322624 bytes), перечислил 8 незакрытых release blockers. **release_approved=false**, installable export отсутствует. Это lab-only assessment без positive approval API, не проверка телефона/универсальный release verifier. [Evidence](evidence/release-refusal-47621575975.json), [границы](READY-BASE-SECURITY.md). Signed auth/tree/negative tests снова PASS; images/keys удалены. **25–30%**, boot/performance не проверены.
 
