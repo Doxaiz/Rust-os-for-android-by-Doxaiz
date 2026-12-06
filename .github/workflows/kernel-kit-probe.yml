@@ -1,0 +1,45 @@
+name: Ready ARM kernel static config (NOT Android boot)
+on:
+  push:
+    branches: ['arena/**']
+    paths:
+      - '.github/workflows/kernel-kit-probe.yml'
+      - 'core/crates/doxaiz-hardening/src/kernel_kit_main.rs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kernel-config:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download only pinned 49MB boot image, never execute it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p reports/kernel-kit
+          gh release download v2026.10.20 --repo jqssun/android-lineage-qemu --pattern boot_arm64only.img --dir reports/kernel-kit
+          echo 'ae59e9a19c68b693b6119975a4ebdaa042f67a00c179c2a1e90913d3bd40c6c2  reports/kernel-kit/boot_arm64only.img' | sha256sum --check --strict
+          test "$(stat -c %s reports/kernel-kit/boot_arm64only.img)" = 49070080
+      - name: Rust static boot header and embedded kernel config probe
+        run: |
+          rustc --edition=2021 -O core/crates/doxaiz-hardening/src/kernel_kit_main.rs -o reports/kernel-kit/probe
+          reports/kernel-kit/probe reports/kernel-kit/boot_arm64only.img > reports/kernel-kit/result.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          text = Path('reports/kernel-kit/result.txt').read_text()
+          assert len(text) < 6000
+          print('::notice title=Ready ARM kernel config NOT boot::' + text.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PY
+      - name: Delete downloaded binary on every outcome
+        if: always()
+        run: rm -f reports/kernel-kit/boot_arm64only.img
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kernel-config-${{ github.run_id }}
+          path: reports/kernel-kit/result.txt
+          retention-days: 7
