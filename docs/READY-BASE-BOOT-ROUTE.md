@@ -82,3 +82,29 @@
 Официальная [QEMU TCG architecture table](https://github.com/qemu/qemu/blob/v9.2.0/docs/about/emulation.rst) подтверждает поддержку ARM system emulation, но подходящий Android board/kernel/vendor остаётся отдельным условием. **Теперь host/TCG feasibility подтверждена; следующий blocker — готовый воспроизводимый Android kernel/ramdisk/vendor комплект**, а не отсутствие ARM hardware acceleration. Готовность **25–30%**.
 
 Full CI **47628492879 SUCCESS**, включая Rust workspace tests нового probe. Успех отдельного штатного Emulator/Launcher job в этом CI не считается boot выбранной GSI.
+
+## Готовый Lineage virtio kernel + собственный ARM32 Rust init: реальная загрузка
+
+Новый существенно более подходящий ready-kit lead: [jqssun/android-lineage-qemu](https://github.com/jqssun/android-lineage-qemu/blob/3212f122b008b61712fe9b40894dc73d1b069f77/README.md). README содержит полные VM images, прямой QEMU/TCG launch и GSI-as-third-virtio-drive recipe. Это **инструкция upstream, не наш результат GSI boot**. Прочитаны build.sh/common.sh; они не выполнялись. Не переносились upstream hostfwd на 0.0.0.0, permissive SELinux или bypass signature recipes.
+
+API latest releases вернул также публикации с датами после локальной даты исследования 2026-11-23. Они **не использовались** как текущие артефакты. Выбран именованный исторический **v2026.10.20**, API published_at 2026-10-20T04:18:06Z, asset `boot_arm64only.img`, 49070080 bytes, SHA256 **ae59e9a19c68b693b6119975a4ebdaa042f67a00c179c2a1e90913d3bd40c6c2**. Digest совпал с pinned value перед парсингом/загрузкой. Это защищает конкретность входных bytes, не подтверждает добросовестность publisher или device trust. Attestation claim из README не считается проверенной нами attestation.
+
+### Static probe (Rust)
+
+Новый `doxaiz-kernel-kit-probe`: bounded <=64MiB Android boot v3/v4 parser, checks magic/header size/kernel bounds/uncompressed ARM64 Image magic. Embedded config извлекается по единственным IKCFG_ST/IKCFG_ED, gzip input<=1MiB/output<=1MiB/time<=10s, exact flag parser refuses duplicates. Optional create_new kernel output используется только в lab. Unit tests: truncated header/layout, ambiguous/missing config markers, exact flags/duplicates.
+
+Первый [static run 47629228118](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47629228118) SUCCESS: header4, kernel47606272 bytes, decoded config239229 bytes. **CONFIG_COMPAT=y**, ARM64/BinderIPC/BinderFS/virtio/virtio-blk/virtio-pci/ext4/SELinux=y. `CONFIG_ANDROID_BINDER_IPC_32BIT` отсутствует в decoded config: вывод **unknown**, не предположение о binder ABI. Сам по себе CONFIG_COMPAT=y недостаточен для Android32/GSI.
+
+### Runtime kernel/ARM32 init experiment
+
+[Run **47629371302**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47629371302), source **ba6dd55**, **SUCCESS kernel/init experiment**. [Evidence: exact API notices](evidence/arm-kernel-rust-init-47629371302.json).
+
+* Готовый kernel из pinned boot image, **6.18.32-4k-g604b22fb250f**, реально загружен QEMU `virt,gic-version=3`, CPU max, **TCG**,2CPU/2048MiB, без guest network, display/monitor/semihosting. Оригинальный Android ramdisk не использовался.
+* Собственный `arm32_init_fixture.rs` — Rust no_std, target `armv7a-none-eabi`, Linux ARM EABI write/exit syscalls. До запуска fixture проверен как ELF32/little-endian/machine40. Упакован в минимальный newc initramfs как `/init`; packaging orchestration Python, runtime component Rust, без libc/framework/Launcher.
+* В реальном serial появились Linux banner и **DOXAIZ_ARM32_RUST_INIT_EXECUTED_NOT_ANDROID**. После write fixture завершает PID1. Поэтому **`Attempted to kill init!` — ожидаемая kernel panic этого узкого smoke**, не утверждение нормального работающего init/Android.
+* QEMU наблюдаемый exit **0** (`panic=-1`, `-no-reboot`), **не timeout124**. Успех требует одновременно banner+marker+expected panic+exit0. Один лишь kernel banner или exit0 не PASS.
+* Удалены downloaded boot/kernel/init/initramfs даже при fail; artifacts только txt. Ошибочный промежуточный workflow 47629356601 не выполнил эксперимент (YAML indentation), исправлен до указанного PASS. Sandbox local binary download blocked на redirect release-assets, поэтому bytes читались/проверялись hosted runner, не выдумывались локальные результаты.
+
+**Что изменилось:** теперь есть готовое пригодное для kernel experiments ядро и реальное доказательство ARM32 userspace execution под ним. Название `arm64only` относится к Android userspace конкретного VM product, **не доказывает CONFIG_COMPAT=n в kernel**. В [virtio_arm64 BoardConfig](https://github.com/LineageOS/android_device_virt_virtio_arm64/blob/3346a2fb77da6c8a2728cca8313530ba74de3798/BoardConfig.mk) определён second arch ARM; [virtio_arm64only override](https://github.com/LineageOS/android_device_virt_virtio_arm64only/blob/05609653c67fe93de3a7f0e115a1680355c9a8e5/BoardConfig.mk) обнуляет second arch. Это source leads на lineage-23.2, не доказательство точной сборочной provenance release24.0.
+
+**Что НЕ изменилось:** Android init/framework, vendor image, Binder ABI и actual A64 GSI boot ещё не проверены; собственный Rust fixture не заменяет Android. Upstream README рекомендует GSI **равной или более новой Android version**. Наша Android14 GSI старее VM Lineage24.0: нельзя просто подставить system.img, сославшись только на успешный ARM32 init. Потребуется older-compatible vendor/boot route либо отдельный candidate-base decision с новыми проверками. Не менять candidate незаметно и не считать новую штатную VM улучшенной DoxaizOS. TCG wall-clock/2048MiB guest setting не phone RAM/latency measurement. Готовность остаётся **25–30%** до Android/GSI runtime proof.

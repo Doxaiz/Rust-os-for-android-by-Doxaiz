@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последний ARM32 software-emulation результат
+## Последний готовый ARM kernel / Rust ARM32 init результат
+
+**47629371302 SUCCESS kernel/init:** pinned готовый Lineage virtio ARM64 kernel **6.18.32** реально загрузился в QEMU TCG и выполнил собственный Rust ARM32 `/init` (ELF32 ARM40). Serial marker подтверждён; завершение PID1 вызывает ожидаемую panic, QEMU exit0, не timeout. [Evidence](evidence/arm-kernel-rust-init-47629371302.json), [recipe/ограничения](READY-BASE-BOOT-ROUTE.md). CONFIG_COMPAT=y подтверждён static+own-init runtime. **Android/GSI/vendor/Binder ещё не проверены**, Android14 GSI старее upstream VM24.0: совместимость не подразумевать. Платных ресурсов нет. **25–30%**.
+
+## Предыдущий ARM32 software-emulation результат
 
 **47628492925 SUCCESS instruction smoke:** на бесплатном ARM64 runner без KVM Rust-authored 32-byte ARM32 fixtures реально выполнены QEMU TCG (virt/Cortex-A15): requested exits **0/37**, observed **0/37**. [Evidence](evidence/arm32-tcg-47628492925.json), [найденные Android-TCG kit leads и границы](READY-BASE-BOOT-ROUTE.md). Это **не Android/Linux boot**; GSI/kernel/vendor не загружались, 128MiB fixture не RAM Android. Следующий blocker — compatible ready Android boot kit, **25–30%**.
 
