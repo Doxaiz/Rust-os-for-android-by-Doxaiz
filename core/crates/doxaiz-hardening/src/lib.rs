@@ -10,6 +10,7 @@ mod avb_descriptors;
 mod verity;
 mod authentication;
 mod lab_vbmeta;
+mod release_gate;
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};

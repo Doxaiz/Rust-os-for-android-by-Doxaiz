@@ -143,7 +143,7 @@ jobs:
               'generated-tree': ['generated-tree.txt', 'independent-tree.txt'],
               'upstream-avbtool': ['upstream-tool.txt'],
               'signed-lab': ['signed-lab.txt'],
-              'signed-container': ['signed-container.txt'],
+              'signed-container': ['signed-container.txt', 'release-refusal.txt'],
               'reviewed-file-metadata': [p.name for p in sorted(root.glob('file-*.txt'))],
           }
           for group, names in groups.items():

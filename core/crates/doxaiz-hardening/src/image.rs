@@ -441,6 +441,11 @@ fn signed_container_check(image:&Path,tool:&str,name:&str,key:&str,metadata:&[u8
         write_probe_file(&image.parent().and_then(Path::parent).ok_or("signed report parent missing")?.join("signed-container-rust-inspection.txt"),auth.as_bytes())?;
         let auth_summary=auth.lines().filter(|line| ["vbmeta_authentication_digest_matches=", "vbmeta_rsa2048_signature_valid_with_embedded_key=", "embedded_spki_sha256=", "matches_known_upstream_avb_test_public_key=", "stored_tree_matches_recomputed=", "root_digest_matches_recomputed="].iter().any(|key|line.starts_with(key))).collect::<Vec<_>>().join("\n");
         let signed_sha=sha(name)?;
+        let refusal=crate::release_gate::refuse_lab_release(image)?;
+        if !refusal.contains(&format!("artifact_sha256={signed_sha}\n")) {
+            return Err("release-refusal artifact identity differs from verified signed image".into());
+        }
+        write_probe_file(&image.parent().and_then(Path::parent).ok_or("release refusal report parent")?.join("release-refusal.txt"),refusal.as_bytes())?;
         let corrupt=upstream_corruption_case(image,tool,name,"container-signature",offset+288,"signature check failed")?;
         if sha(name)?!=signed_sha {return Err("signed container not restored after signature mutation".into());}
         command("python3",&[tool,"verify_image","--image",name,"--key",key])?;
