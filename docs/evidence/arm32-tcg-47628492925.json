@@ -1,0 +1,39 @@
+{
+  "scope": "authored-arm32-bare-metal-qemu-tcg-smoke-not-firmware-boot",
+  "run_url": "https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47628492925",
+  "source_commit": "4a7c947576b8ca184b0bc165abc915d91b1ce264",
+  "workflow_conclusion": "success",
+  "host_arch": "aarch64",
+  "kvm_path_present": false,
+  "qemu_version": "8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
+  "accelerator": "tcg",
+  "board": "virt",
+  "cpu": "cortex-a15",
+  "guest_memory_mib": 128,
+  "authored_guest_fixture_bytes": 32,
+  "requested_observed_exits": [
+    [
+      0,
+      0
+    ],
+    [
+      37,
+      37
+    ]
+  ],
+  "arm32_authored_instruction_execution_confirmed": true,
+  "linux_kernel_booted": false,
+  "android_boot_attempted": false,
+  "selected_gsi_loaded": false,
+  "binder_abi_verified": false,
+  "performance_measured": false,
+  "boot_approved": false,
+  "api_tcg_notice": "scope=authored-arm32-bare-metal-tcg-smoke-not-android\nhost_arch=aarch64\nqemu_version=QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)\nacceleration=tcg\nboard=virt\ncpu=cortex-a15\nguest_memory_mib=128\nguest_requested_exit=0\nqemu_observed_exit=0\nguest_requested_exit=37\nqemu_observed_exit=37\narm32_authored_instructions_executed=true\nkvm_used=false\nlinux_kernel_booted=false\nandroid_boot_attempted=false\nselected_gsi_loaded=false\nbinder_abi_verified=false\nboot_approved=false\nperformance_measured=false\n",
+  "api_host_notice": "scope=free-host-capability-observation-not-android-boot\nhost_arch=aarch64\nhost_os=linux\nlogical_cpus=4\nhost_mem_total_kib=16324084\nkvm_path_exists=false\nkvm_open_read_write=false\nkvm_open_errno=2\nkvm_api_ioctl_tested=false\nvm_created=false\narm32_guest_execution_verified=false\narm_kernel_vendor_kit_verified=false\nandroid_boot_attempted=false\nboot_approved=false\n\n",
+  "note": "Rust emits known ARM A32 instructions invoking SYS_EXIT_EXTENDED. No downloaded guest code/kernel/ROM is executed. This tests full-system CPU instruction execution under TCG only, not any Android service or compatibility.",
+  "full_ci": {
+    "run_url": "https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47628492879",
+    "conclusion": "success",
+    "rust_tests": "success"
+  }
+}

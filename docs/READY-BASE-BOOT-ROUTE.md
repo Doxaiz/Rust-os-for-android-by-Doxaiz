@@ -62,3 +62,23 @@
 [Evidence из API notice](evidence/arm-host-47628111329.json). Платные runner/облака не создавались. Успех workflow означает, что наблюдение выполнено; **KVM отсутствует в данном hosted run**. Не делается универсальный вывод о всех ARM хостах или будущих конфигурациях GitHub. Простое добавление `sudo`, создание `/dev/kvm` вручную или установка QEMU не докажут доступность hypervisor, поэтому не делались.
 
 **Решение:** этот бесплатный ARM host пока годится для native ARM инструментов и потенциальных TCG-экспериментов, но **не подтверждён как KVM Android boot host**. Не скачивать гигабайты ARM CF images в надежде, что совпадения host architecture достаточно. Software TCG путь остаётся открытым, однако нужен согласованный готовый kernel/vendor kit и отдельный ограниченный runtime эксперимент; near-native RAM/latency measurement в TCG не заявлять. Настоящий modified A64 boot всё ещё отсутствует. Готовность **25–30%**.
+
+## ARM32 TCG действительно исполняется без KVM — не Android boot
+
+[Run **47628492925**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47628492925), source 4a7c947, **SUCCESS instruction smoke**. Бесплатный стандартный ARM64 runner, /dev/kvm снова отсутствует. Установлен distro QEMU **8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)**; без загрузки Android ROM и без изменения KVM settings.
+
+Новый одноразовый Rust `doxaiz-tcg-probe` формирует **32 bytes собственного ARM A32 кода**, запускает `qemu-system-arm -accel tcg -machine virt -cpu cortex-a15` с 128 MiB guest memory и timeout20s, без display/serial/network. Два отдельных fixture задают SYS_EXIT_EXTENDED(0) и SYS_EXIT_EXTENDED(37). QEMU реально завершился **0 и 37 соответственно**. Ненулевой второй контроль не позволяет считать простое отсутствие ошибки запуска доказательством исполнения инструкций. Exit124/сигнал/другой status означают fail. Бинарные fixtures удалены, сохранены только .txt diagnostics.
+
+[Evidence с обоими notices](evidence/arm32-tcg-47628492925.json). Это **положительное доказательство**, что ARM32 CPU full-system instruction execution через TCG работает в данной бесплатной среде без KVM. Это **не** Linux kernel boot, не boot A64 GSI, не binder64/userspace/vendor compatibility, не Android emulator ready kit, не speed/RAM measurement телефона. 128 MiB — память минимального bare-metal fixture, не потребление Android. Semihosting включён только для явно заданных собственных инструкций; недоверенный downloaded guest code не запускается с host semihosting.
+
+Реализация Rust не зависит от Python/QEMU source packages для генерации guest; QEMU CPU translator — готовый distro tool, не переписывается. Код fixture имеет explicit little-endian layout unit test. Raw ARM load address задан для конкретного virt/Cortex-A15 profile, не используется как адрес запуска Android/MediaTek. Платные ресурсы не создавались.
+
+### Ещё один найденный Android-TCG candidate: не принят без source/provenance
+
+Проверен [Youlong Sandbox README на caa4717](https://github.com/liu56646/youlong-sandbox/blob/caa4717f5be7301bee171fae9a1f0b9358377eee/README.md) и GitHub release asset metadata. README заявляет Android-on-Android AOSP QEMU/ranchu, pure TCG, arm64-v8a host, рекомендует 6GB+ и описывает длительный initial boot. Это **утверждения стороннего автора, не измерения у нас**. В release v0.1.0 найдены `p11_arm64.zip` (518585930 bytes) и `p13_arm64.zip` (612943887 bytes), но recursive tree pinned commit содержит **только README.md**, не исходники заявленного custom QEMU/launcher/config. APK и guest archives **не скачивались и не запускались**, proxy URL из README не использовался.
+
+Причина не использовать как готовый проверенный kit: отсутствует рассмотренный auditable host launch/config source, provenance/подпись бинарных guest assets не подтверждены, ARM64 guest ≠ наша ARM32 binder64 GSI, переносимость Android-host binary на Ubuntu неизвестна. Наличие release asset не доказывает boot/совместимость. Это lead для будущего статического изучения, не основание устанавливать неизвестный sandbox или исполнять его бинарники на runner.
+
+Официальная [QEMU TCG architecture table](https://github.com/qemu/qemu/blob/v9.2.0/docs/about/emulation.rst) подтверждает поддержку ARM system emulation, но подходящий Android board/kernel/vendor остаётся отдельным условием. **Теперь host/TCG feasibility подтверждена; следующий blocker — готовый воспроизводимый Android kernel/ramdisk/vendor комплект**, а не отсутствие ARM hardware acceleration. Готовность **25–30%**.
+
+Full CI **47628492879 SUCCESS**, включая Rust workspace tests нового probe. Успех отдельного штатного Emulator/Launcher job в этом CI не считается boot выбранной GSI.

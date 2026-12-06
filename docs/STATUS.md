@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последний поиск ARM boot-хоста
+## Последний ARM32 software-emulation результат
+
+**47628492925 SUCCESS instruction smoke:** на бесплатном ARM64 runner без KVM Rust-authored 32-byte ARM32 fixtures реально выполнены QEMU TCG (virt/Cortex-A15): requested exits **0/37**, observed **0/37**. [Evidence](evidence/arm32-tcg-47628492925.json), [найденные Android-TCG kit leads и границы](READY-BASE-BOOT-ROUTE.md). Это **не Android/Linux boot**; GSI/kernel/vendor не загружались, 128MiB fixture не RAM Android. Следующий blocker — compatible ready Android boot kit, **25–30%**.
+
+## Предыдущий поиск ARM boot-хоста
 
 **47628111329 SUCCESS наблюдения:** бесплатный standard `ubuntu-24.04-arm` реально запущен, Rust увидел aarch64/Linux/4CPU/16324084KiB RAM, но **/dev/kvm отсутствует (errno2)**. Android/ARM32/VM не запускались. [Evidence](evidence/arm-host-47628111329.json), [разобранные ready-kit проекты и ограничения](READY-BASE-BOOT-ROUTE.md). Это не готовый KVM стенд; TCG/совместимый ARM kernel-vendor kit не проверены. Платных ресурсов нет, **25–30%**.
 
