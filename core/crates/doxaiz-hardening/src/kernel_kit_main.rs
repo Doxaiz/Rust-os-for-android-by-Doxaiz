@@ -32,6 +32,12 @@ fn run()->Result<(),String>{
     let mut b=Vec::new();fs::File::open(path).map_err(|e|e.to_string())?.take((MAX+1) as u64).read_to_end(&mut b).map_err(|e|e.to_string())?;
     let k=kernel(&b)?;
     if k.get(56..60)!=Some(&[0x41,0x52,0x4d,0x64]){return Err("not uncompressed ARM64 Image magic".into())}
+    // Optional explicit lab output, never execute extracted data on host.
+    if let Some(destination)=std::env::args_os().nth(2) {
+        use std::io::Write;
+        let mut output=fs::OpenOptions::new().write(true).create_new(true).open(destination).map_err(|e|e.to_string())?;
+        output.write_all(k).map_err(|e|e.to_string())?;
+    }
     let compressed=config_gzip(k)?;
     let temporary=std::env::temp_dir().join(format!("doxaiz-kernel-config-{}.gz",std::process::id()));
     use std::io::Write;
