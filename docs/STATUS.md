@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последний полный signed lab container результат
+## Последняя проверка допуска к выпуску
+
+**47621575975 SUCCESS ожидаемого отказа:** Rust привязал refusal к SHA реального signed LAB image (2071322624 bytes), перечислил 8 незакрытых release blockers. **release_approved=false**, installable export отсутствует. Это lab-only assessment без positive approval API, не проверка телефона/универсальный release verifier. [Evidence](evidence/release-refusal-47621575975.json), [границы](READY-BASE-SECURITY.md). Signed auth/tree/negative tests снова PASS; images/keys удалены. **25–30%**, boot/performance не проверены.
+
+## Предыдущий полный signed lab container результат
 
 **47170817054 SUCCESS:** полный ephemeral-signed system container **2071322624 bytes**, signed vbmeta **1408 bytes**, footer/RSA/tree принят upstream с expected lab key; Rust digest/RSA/tree/root PASS. Signature mutation отвергнута exit1, signed SHA и verify восстановлены; затем прежняя unsigned lab-копия восстановлена с точным whole-file SHA equality. [Evidence](evidence/signed-container-47170817054.json). Это временный lab container, не signed release: keys/copies удалены, device trust/boot/partition fit/performance не проверены, **25–30%**.
 

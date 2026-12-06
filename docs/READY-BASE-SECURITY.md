@@ -533,3 +533,28 @@ Private lab keys создаются в каталоге mode 0700, не печа
 **Уточнение предыдущих статусов:** фраза «system container остаётся unsigned» верна для прежних run и для восстановленной копии; в этом новом эксперименте существовало временное полное signed состояние, которое реально проверено и затем уничтожено. Persistent installable signed firmware всё ещё **не выпущена**. Keys/root/container hashes меняются между run и не являются release identity.
 
 **Открытые gates:** ожидаемый ключ создан тем же тестом, а не доверенным device trust store; подпись не даёт bootloader доверия. FEC отсутствует, device-chain/rollback/vendor/partition fit/загрузка/runtime hardening/performance не проверены. Две offline remote-support замены не исключают другие debug paths. Launcher в эту GSI пока не интегрирован. Следующий этап — явная lab/release delivery policy, не допускающая выдачу ephemeral/untrusted/unbooted контейнера за финальную прошивку, и стратегия реального boot-теста. Готовность **25–30%**.
+
+## Явный отказ выпуска, привязанный к live signed lab image
+
+[Run **47621575975**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47621575975), source df5dc96, **SUCCESS ожидаемого отказа**, не release acceptance. [Full CI 47621579556](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47621579556) SUCCESS. [Evidence](evidence/release-refusal-47621575975.json).
+
+Новый Rust `release_gate.rs` вызывается, пока полный signed LAB container ещё существует. Он проверяет regular-file bound, footer/vbmeta offsets, алгоритм и точный lab label, самостоятельно потоково считает SHA-256 всего image. Hash должен совпасть с image, который только что прошёл upstream expected-key verification/Rust auth/tree. Report: `release_approved=false`, `expected_refusal=true`, `installable_artifact_exported=false`, восемь явных blockers:
+
+1. ephemeral lab key не является подготовленным release/device trust root;
+2. independent publisher provenance исходной базы не подтверждена;
+3. device AVB chain/trust/rollback/FEC policy неизвестны;
+4. partition fit не проверен;
+5. kernel/vendor compatibility не проверена загрузкой;
+6. modified-image boot/reboot/persistence отсутствует;
+7. runtime remote/debug hardening не проверен;
+8. существующий Doxaiz Launcher пока не интегрирован/не проверен в этой GSI.
+
+Это **lab-only отказная оценка**, а не готовый общий release exporter или evidence verifier. В ней намеренно нет положительного пути, caller-provided booleans или способа разрешить выпуск через CLI. Нельзя трактовать отсутствие API export как доказательство защиты от ручной публикации оператором; инструмент лишь не создаёт и не одобряет installable bundle. Будущий release path требует отдельного independently verified evidence contract. Performance measurement явно false, ускорение не заявляется.
+
+Full signed image SHA данного run: `40952e9ec5ac18a42b1343a97873b8bfc178d8f78dcc4897ba7f2baf263fc0fb`, bytes **2071322624**. Оба значения совпали между auth/container и release-refusal отчётами. Signature/expected-key negatives, restore SHA, original preservation также PASS; images/keys удалены.
+
+API notice обрезал хвост перечисления reasons; count/hash/основные refusal verdicts сохранены. Полный список выше взят из committed Rust constants и тестов; не утверждается, что все строки сохранились в API. В workflow refusal перенесён перед длинным container output для последующих прогонов.
+
+Первый run **47621442041** остановился **до image pipeline**, на получении закреплённого upstream avbtool, curl exit22; точный HTTP status не получен (log download EOF). Это не отказ Rust/refusal parser. Добавлены bounded retries и alternate pinned raw/API routes с обязательным прежним SHA на обоих путях. Повторный run успешно получил идентичный script. Network metadata не может отключить checksum.
+
+Rust unit tests проверяют неизменный refusal, восемь уникальных blocker IDs и отказ принимать отсутствующий/unsigned файл за live signed LAB. Это не device tests. Следующий приоритет — реальный boot-capable test target и сбор device-independent boot evidence, не дальнейшее объявление fsck/signature PASS «готовой прошивкой». Готовность **25–30%**.
