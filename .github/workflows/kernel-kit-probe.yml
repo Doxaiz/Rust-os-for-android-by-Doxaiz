@@ -84,8 +84,8 @@ jobs:
         if: always()
         run: rm -f reports/kernel-kit/boot_arm64only.img reports/kernel-kit/Image reports/kernel-kit/init reports/kernel-kit/initramfs.cpio
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
           name: kernel-config-${{ github.run_id }}
           path: reports/kernel-kit/*.txt
-        if: always()
           retention-days: 7
