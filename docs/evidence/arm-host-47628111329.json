@@ -1,0 +1,26 @@
+{
+  "scope": "actual-free-standard-arm64-runner-observation-only",
+  "run_url": "https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47628111329",
+  "source_commit": "9530f0a04dd05dbf43f7f427a8b9f440e46f9608",
+  "workflow_conclusion": "success-observation-not-kvm-or-boot-success",
+  "runner_label": "ubuntu-24.04-arm",
+  "facts": {
+    "scope": "free-host-capability-observation-not-android-boot",
+    "host_arch": "aarch64",
+    "host_os": "linux",
+    "logical_cpus": "4",
+    "host_mem_total_kib": "16324084",
+    "kvm_path_exists": "false",
+    "kvm_open_read_write": "false",
+    "kvm_open_errno": "2",
+    "kvm_api_ioctl_tested": "false",
+    "vm_created": "false",
+    "arm32_guest_execution_verified": "false",
+    "arm_kernel_vendor_kit_verified": "false",
+    "android_boot_attempted": "false",
+    "boot_approved": "false"
+  },
+  "api_notice": "scope=free-host-capability-observation-not-android-boot\nhost_arch=aarch64\nhost_os=linux\nlogical_cpus=4\nhost_mem_total_kib=16324084\nkvm_path_exists=false\nkvm_open_read_write=false\nkvm_open_errno=2\nkvm_api_ioctl_tested=false\nvm_created=false\narm32_guest_execution_verified=false\narm_kernel_vendor_kit_verified=false\nandroid_boot_attempted=false\nboot_approved=false\n\n",
+  "paid_resources_provisioned": false,
+  "note": "Public repository standard hosted runner. Opens KVM if present, no ioctl/VM creation. Missing device in this run is not a universal claim about ARM hosts. CPU memory are host observations, not guest/phone performance."
+}

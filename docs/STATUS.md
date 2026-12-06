@@ -2,7 +2,11 @@
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
 
-## Последняя проверка boot-маршрута
+## Последний поиск ARM boot-хоста
+
+**47628111329 SUCCESS наблюдения:** бесплатный standard `ubuntu-24.04-arm` реально запущен, Rust увидел aarch64/Linux/4CPU/16324084KiB RAM, но **/dev/kvm отсутствует (errno2)**. Android/ARM32/VM не запускались. [Evidence](evidence/arm-host-47628111329.json), [разобранные ready-kit проекты и ограничения](READY-BASE-BOOT-ROUTE.md). Это не готовый KVM стенд; TCG/совместимый ARM kernel-vendor kit не проверены. Платных ресурсов нет, **25–30%**.
+
+## Предыдущая проверка boot-маршрута
 
 **47626481136 SUCCESS диагностики:** Rust прочитал реальный app_process32 из GSI: ELF32 ARM machine40. Нынешний бесплатный CF job — x86_64_only machine62: прямой boot этой A64 GSI на нём не подтверждается и не запускался. Это не запрет ARM emulation вообще. [Маршруты/ограничения](READY-BASE-BOOT-ROUTE.md), [evidence](evidence/boot-target-47626481136.json). Следующее исследование — готовый совместимый ARM boot kit; **25–30%**, без boot/performance claims.
 

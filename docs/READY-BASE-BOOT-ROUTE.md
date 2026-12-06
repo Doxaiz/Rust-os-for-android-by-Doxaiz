@@ -28,3 +28,37 @@
 Приоритет исследования — получить **готовый совместимый ARM boot kit**, не писать OS/kernel с нуля. Если подходящего бесплатного комплекта нет, отдельный x86_64 аналог допустим лишь как дополнительная лаборатория с честной маркировкой архитектуры; он не заменит A64 acceptance.
 
 Платные ресурсы не создавались; телефон/partition/vbmeta не менялись. Launcher не переписывался. Извлечённый ELF удалён после чтения, copies/keys удалены как раньше, diagnostic artifacts только small text. Готовность **25–30%**: ARM image boot, runtime hardening, vendor/device trust/partition fit и speed/RAM остаются открытыми.
+
+## Поиск готового ARM kit и реальная проверка бесплатного ARM runner
+
+### Проверенные кандидаты (исходники прочитаны, install scripts НЕ запускались)
+
+| Источник | Что найдено | Почему ещё не boot kit нашей A64 GSI |
+| --- | --- | --- |
+| [google/android-cuttlefish README](https://github.com/google/android-cuttlefish/blob/89d418af4a76cdecfaa16e41b83ca02ea56c1424/README.md) | Официальные host utilities, Linux x86/arm64, пакеты host services | Host package не равен guest images; нужны согласованные kernel/vendor/ramdisk и runtime compatibility |
+| [Ccccccccvvm/qemu-android-arm64 README](https://github.com/Ccccccccvvm/qemu-android-arm64/blob/f4a4f8d9df5fd0b96238b570a7e94fbafc7a065d/README.md) | Три engine: emulator/ranchu, QEMU virt, Cuttlefish; описаны host-daemon зависимости CF | Сторонний проект, заявления не воспроизведены. Основной сценарий native ARM64 + HVF/KVM, не доказательство ARM32-on-x86 TCG или binder64 GSI compatibility. Версии/датировки README не принимаются как независимо проверенные факты |
+| [sickcodes/dock-droid](https://github.com/sickcodes/dock-droid/blob/6f9b9fb668a9e7d3c0fcbd5f5b608558a86d7d79/README.md) | Docker/QEMU/KVM Android-x86/BlissOS, ARM-app research, headless examples | ARM apps ≠ ARM full system GSI. Non-KVM путь помечен WIP. Примеры port exposure/X11/KVM host changes не переносились |
+| [aarch64-android-emulator/aarch64-qemu](https://github.com/aarch64-android-emulator/aarch64-qemu) | Fork QEMU с generic README про full-system/userspace emulation | Не обнаружен в прочитанном README pinned готовый Android kernel/vendor/ramdisk комплект с нашей A64 совместимостью; не загружался и не собирался |
+| [GitHub standard hosted runners](https://github.com/github/docs/blob/main/data/reusables/actions/supported-github-runners.md) | `ubuntu-24.04-arm` — стандартный ARM64 label; standard public-repo jobs описаны как free | Не означает наличие nested virtualization или успешную Android загрузку |
+
+Поиск через GitHub repository search: `qemu android`, `android qemu arm64 gsi`, `android arm32 qemu`, `aarch64 android emulator`. Отсутствие результатов узкого поиска **не** доказывает отсутствие подходящего проекта вообще. Сторонние README — leads, не гарантии и не инструкции, которым автоматически доверяем. Скрипты setup/install/download из этих репозиториев не выполнялись.
+
+### Реальный новый host experiment
+
+Создан отдельный public-only workflow `.github/workflows/arm-host-probe.yml`, стандартный **ubuntu-24.04-arm**, timeout 8 min, read-only token. Одноразовый Rust `doxaiz-host-probe` без внешних зависимостей компилируется rustc, читает ограниченный `/proc/meminfo`, считает доступные CPU и только **открывает** `/dev/kvm` read/write, если он существует. Не делает ioctl/VM_CREATE, не устанавливает пакеты, не меняет host configuration и не запускает Android.
+
+[Run **47628111329**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47628111329), source 9530f0a, **SUCCESS observation**:
+
+| Наблюдение | Фактически |
+| --- | --- |
+| Architecture / OS | **aarch64 / linux** |
+| Logical CPUs | **4** |
+| MemTotal | **16324084 KiB** |
+| `/dev/kvm` exists | **false** |
+| Open read/write | **false**, errno **2** (не найден) |
+| VM/Android boot | **не запускались** |
+| ARM32 execution | **не проверена** |
+
+[Evidence из API notice](evidence/arm-host-47628111329.json). Платные runner/облака не создавались. Успех workflow означает, что наблюдение выполнено; **KVM отсутствует в данном hosted run**. Не делается универсальный вывод о всех ARM хостах или будущих конфигурациях GitHub. Простое добавление `sudo`, создание `/dev/kvm` вручную или установка QEMU не докажут доступность hypervisor, поэтому не делались.
+
+**Решение:** этот бесплатный ARM host пока годится для native ARM инструментов и потенциальных TCG-экспериментов, но **не подтверждён как KVM Android boot host**. Не скачивать гигабайты ARM CF images в надежде, что совпадения host architecture достаточно. Software TCG путь остаётся открытым, однако нужен согласованный готовый kernel/vendor kit и отдельный ограниченный runtime эксперимент; near-native RAM/latency measurement в TCG не заявлять. Настоящий modified A64 boot всё ещё отсутствует. Готовность **25–30%**.
