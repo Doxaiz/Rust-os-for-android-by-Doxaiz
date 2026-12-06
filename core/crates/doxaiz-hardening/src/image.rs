@@ -227,6 +227,20 @@ pub fn unshare_feasibility(input: &Path, output: &Path) -> Result<(), String> {
 pub fn normalize_experiment(input: &Path, output: &Path) -> Result<(), String> {
     // Reuse the full source/path/SHA guard and record the original dry run.
     unshare_feasibility(input, output)?;
+    let runtime = output.join("runtime-app-process32.elf");
+    let runtime_path = runtime.to_str().ok_or("UTF-8 runtime dump path")?;
+    let input_path = input.to_str().ok_or("UTF-8 input path")?;
+    // Both paths are operator-controlled, not image directory entries. debugfs
+    // command parser does not accept shell quoting semantics safely.
+    for path in [runtime_path,input_path] {
+        if !path.bytes().all(|c|c.is_ascii_alphanumeric() || b"/._-".contains(&c)) {
+            return Err("safe plain host paths required for runtime dump".into());
+        }
+    }
+    command("debugfs", &["-R", &format!("dump /system/bin/app_process32 {runtime_path}"),input_path])?;
+    let architecture = crate::boot_target::inspect(&runtime);
+    if runtime.exists() {fs::remove_file(&runtime).map_err(|e|e.to_string())?;}
+    write_probe_file(&output.join("boot-target.txt"),architecture?.as_bytes())?;
     let avb_source = crate::avb::inspect(input)?;
     write_probe_file(&output.join("avb-original.txt"), avb_source.as_bytes())?;
     let name = input.to_str().ok_or("UTF-8 input path required")?;
