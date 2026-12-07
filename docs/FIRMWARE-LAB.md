@@ -307,3 +307,7 @@ Run **46156874323 FAILURE**: фаза удаления XML достигнута 
 Затем скрипт требует однозначный полный комплект и вызывает существующий export с identity из target-files, pinned manifest текущего запуска и Doxaiz commit из pre-build evidence. Нехватка host tools, несколько image ZIP, target-files без Doxaiz identity/Launcher — FAIL в package-own-bundle фазе. Произвольный stock download и fallback на старый out/dist не предусмотрены. Non-CF targets не меняют поведение.
 
 Это закрывает ручной разрыв «m закончился, но для лаборатории нет пакета» **на уровне кода**, не результат реальной компиляции. Проверены synthetic packaging success/missing/ambiguous/wrong-identity cases; настоящий lunch/m/dist и boot собственного образа пока отсутствуют. Общая готовность 25–30%. Для следующего реального этапа всё ещё нужен подходящий бесплатный build host; подтверждённый test host не обладает доказанными ресурсами полной Android-сборки.
+
+## Дополнительные firmware methods
+
+[Матрица 22 способов проверки](FIRMWARE-TEST-METHODS.md): что можно проверить offline, в free QEMU guest, после Android boot и только на реальном target. Новый реальный [ARM32 Binder ioctl smoke](evidence/arm32-binder-47837641076.json) проверяет protocol8 и два errno controls, не transactions/HAL/Android. Прочитанные VTS/DSU/LTP/fuzz/Perfetto examples не означают, что эти suites выполнялись.

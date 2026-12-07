@@ -1,3 +1,7 @@
+## Новые способы проверки и реальный ARM32 Binder smoke
+
+Изучены **18 upstream файлов из 8 проектов**, составлена [матрица из 22 методов с примерами и ограничениями](FIRMWARE-TEST-METHODS.md). Не заявляется выполнение suites по чтению документации. **47837641076 SUCCESS**: собственный ARM32 Rust init в реальном ARM64 kernel guest смонтировал private binderfs, создал устройство, получил Binder protocol**8** реальным ioctl; wrong-size request→EINVAL22, invalid-fd→EBADF9. [Evidence](evidence/arm32-binder-47837641076.json). **Transactions/HAL/Android/GSI boot не проверены**. Найдена важная оговорка checkvintf: без --kernel kernel requirements skip. Новый Binder test не снимает newer-vendor/Android14 blocker. Готовность **25–30%**, платных ресурсов нет.
+
 # DoxaizOS — честный статус проекта
 
 > Обновлено: 2026-11-23. Этот файл — ответ на вопрос «насколько готова DoxaizOS?» без приукрашивания. Правило проекта: «готово» = проверено прогоном, а не написано.
