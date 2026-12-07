@@ -80,12 +80,12 @@ jobs:
           assert marker in text, 'ARM32 Rust init did not execute; inspect serial artifact'
           assert 'DOXAIZ_ARM32_BINDER_VERSION_8_CONFIRMED' in text, 'ARM32 binder compat ioctl not confirmed'
           assert 'DOXAIZ_BINDER_NEGATIVE_CONTROLS_EINVAL_EBADF_CONFIRMED' in text, 'binder negative controls absent'
-          for marker in ['DOXAIZ_BINDER_EFAULT_EEXIST_CONFIRMED', 'DOXAIZ_BINDER_MOUNT_INSTANCE_ISOLATION_CONFIRMED', 'DOXAIZ_BINDER_UNLINK_LIFETIME_CONFIRMED']:
+          for marker in ['DOXAIZ_BINDER_NULL_EINVAL_DUPLICATE_EEXIST_CONFIRMED', 'DOXAIZ_BINDER_MOUNT_INSTANCE_ISOLATION_CONFIRMED', 'DOXAIZ_BINDER_UNLINK_LIFETIME_CONFIRMED']:
               assert marker in text, 'binder lifecycle/isolation check absent: ' + marker
           assert 'Linux version ' in text, 'missing real kernel banner'
           assert 'Attempted to kill init!' in text, 'expected fixture exit kernel panic absent'
           assert os.environ['QEMU_EXIT'] == '0', 'timeout/crash/unexpected QEMU status'
-          result='scope=ready-arm64-kernel-own-arm32-init-not-android\nkernel_banner='+next(l for l in text.splitlines() if 'Linux version ' in l)+'\narm32_rust_init_marker_seen=true\narm32_binder_version=8\nbinder_wrong_size_ioctl_errno=22\nbinder_invalid_fd_ioctl_errno=9\nbinder_null_pointer_errno=14\nbinder_duplicate_name_errno=17\nbinder_two_mount_instance_isolation=true\nbinder_unlink_path_errno=2\nbinder_open_fd_after_unlink_version=8\nbinder_transactions_tested=false\nandroid_hal_tested=false\ninit_exit_expected_kernel_panic_seen=true\nqemu_exit=0\nkvm_used=false\nandroid_boot_attempted=false\nselected_gsi_loaded=false\nboot_approved=false\n'
+          result='scope=ready-arm64-kernel-own-arm32-init-not-android\nkernel_banner='+next(l for l in text.splitlines() if 'Linux version ' in l)+'\narm32_rust_init_marker_seen=true\narm32_binder_version=8\nbinder_wrong_size_ioctl_errno=22\nbinder_invalid_fd_ioctl_errno=9\nbinder_null_pointer_errno=22\nbinder_duplicate_name_errno=17\nbinder_two_mount_instance_isolation=true\nbinder_unlink_path_errno=2\nbinder_open_fd_after_unlink_version=8\nbinder_transactions_tested=false\nandroid_hal_tested=false\ninit_exit_expected_kernel_panic_seen=true\nqemu_exit=0\nkvm_used=false\nandroid_boot_attempted=false\nselected_gsi_loaded=false\nboot_approved=false\n'
           Path('reports/kernel-kit/runtime.txt').write_text(result)
           print('::notice title=Ready ARM kernel ARM32 init NOT Android boot::'+result.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
           PY

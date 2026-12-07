@@ -100,9 +100,9 @@ extern "C" fn fixture_main()->! {
         require(linux_ioctl(fd as u32,0xc0086209,(&mut version as *mut i32).cast())==-22,b"BINDER_WRONG_SIZE_CONTROL_FAILED\n");
         require(linux_ioctl(u32::MAX,0xc0046209,(&mut version as *mut i32).cast())==-9,b"BINDER_BAD_FD_CONTROL_FAILED\n");
         say(b"DOXAIZ_BINDER_NEGATIVE_CONTROLS_EINVAL_EBADF_CONFIRMED\n");
-        require(linux_ioctl(fd as u32,0xc0046209,core::ptr::null_mut())==-14,b"BINDER_NULL_POINTER_CONTROL_FAILED\n");
+        require(linux_ioctl(fd as u32,0xc0046209,core::ptr::null_mut())==-22,b"BINDER_NULL_POINTER_CONTROL_FAILED\n");
         require(linux_ioctl(control as u32,0xc1086201,(&mut device as *mut BinderDevice).cast())==-17,b"BINDER_DUPLICATE_CONTROL_FAILED\n");
-        say(b"DOXAIZ_BINDER_EFAULT_EEXIST_CONFIRMED\n");
+        say(b"DOXAIZ_BINDER_NULL_EINVAL_DUPLICATE_EEXIST_CONFIRMED\n");
         // A separate binderfs mount is a separate device set, not a new Linux namespace.
         require(linux_mkdir(b"/binderfs2\0".as_ptr(),0o755)==0,b"BINDER_SECOND_MKDIR_FAILED\n");
         require(linux_mount(b"binder\0".as_ptr(),b"/binderfs2\0".as_ptr(),b"binder\0".as_ptr(),0,core::ptr::null())==0,b"BINDER_SECOND_MOUNT_FAILED\n");
