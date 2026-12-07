@@ -73,6 +73,9 @@ jobs:
           from pathlib import Path
           text=Path('reports/kernel-kit/serial.txt').read_text(errors='replace')
           assert len(text) < 2*1024*1024
+          diagnostics='\n'.join(line for line in text.splitlines() if line.startswith(('BINDER_', 'DOXAIZ_')))
+          diagnostics=diagnostics[:2500]
+          print('::notice title=Binder lifecycle diagnostic markers::'+diagnostics.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
           marker='DOXAIZ_ARM32_RUST_INIT_EXECUTED_NOT_ANDROID'
           assert marker in text, 'ARM32 Rust init did not execute; inspect serial artifact'
           assert 'DOXAIZ_ARM32_BINDER_VERSION_8_CONFIRMED' in text, 'ARM32 binder compat ioctl not confirmed'
