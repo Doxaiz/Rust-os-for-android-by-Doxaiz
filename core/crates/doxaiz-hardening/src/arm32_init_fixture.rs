@@ -48,6 +48,13 @@ linux_ioctl:
     mov r7, #54
     svc #0
     pop {{r7, pc}}
+.global linux_unlink
+.type linux_unlink,%function
+linux_unlink:
+    push {{r7, lr}}
+    mov r7, #10
+    svc #0
+    pop {{r7, pc}}
 .global linux_exit
 .type linux_exit,%function
 linux_exit:
@@ -62,6 +69,7 @@ unsafe extern "C" {
     fn linux_mount(source:*const u8,target:*const u8,kind:*const u8,flags:u32,data:*const u8)->isize;
     fn linux_open(path:*const u8,flags:u32,mode:u32)->isize;
     fn linux_ioctl(fd:u32,request:u32,arg:*mut u8)->isize;
+    fn linux_unlink(path:*const u8)->isize;
 }
 #[repr(C)]
 struct BinderDevice {name:[u8;256],major:u32,minor:u32}
@@ -92,6 +100,27 @@ extern "C" fn fixture_main()->! {
         require(linux_ioctl(fd as u32,0xc0086209,(&mut version as *mut i32).cast())==-22,b"BINDER_WRONG_SIZE_CONTROL_FAILED\n");
         require(linux_ioctl(u32::MAX,0xc0046209,(&mut version as *mut i32).cast())==-9,b"BINDER_BAD_FD_CONTROL_FAILED\n");
         say(b"DOXAIZ_BINDER_NEGATIVE_CONTROLS_EINVAL_EBADF_CONFIRMED\n");
+        require(linux_ioctl(fd as u32,0xc0046209,core::ptr::null_mut())==-14,b"BINDER_NULL_POINTER_CONTROL_FAILED\n");
+        require(linux_ioctl(control as u32,0xc1086201,(&mut device as *mut BinderDevice).cast())==-17,b"BINDER_DUPLICATE_CONTROL_FAILED\n");
+        say(b"DOXAIZ_BINDER_EFAULT_EEXIST_CONFIRMED\n");
+        // A separate binderfs mount is a separate device set, not a new Linux namespace.
+        require(linux_mkdir(b"/binderfs2\0".as_ptr(),0o755)==0,b"BINDER_SECOND_MKDIR_FAILED\n");
+        require(linux_mount(b"binder\0".as_ptr(),b"/binderfs2\0".as_ptr(),b"binder\0".as_ptr(),0,core::ptr::null())==0,b"BINDER_SECOND_MOUNT_FAILED\n");
+        require(linux_open(b"/binderfs2/probe\0".as_ptr(),2,0)==-2,b"BINDER_ISOLATION_CONTROL_FAILED\n");
+        let control2=linux_open(b"/binderfs2/binder-control\0".as_ptr(),2,0);
+        require(control2>=0,b"BINDER_SECOND_CONTROL_FAILED\n");
+        require(linux_ioctl(control2 as u32,0xc1086201,(&mut device as *mut BinderDevice).cast())==0,b"BINDER_SECOND_CREATE_FAILED\n");
+        let fd2=linux_open(b"/binderfs2/probe\0".as_ptr(),2,0);
+        require(fd2>=0,b"BINDER_SECOND_OPEN_FAILED\n");
+        version=-1;
+        require(linux_ioctl(fd2 as u32,0xc0046209,(&mut version as *mut i32).cast())==0 && version==8,b"BINDER_SECOND_VERSION_FAILED\n");
+        say(b"DOXAIZ_BINDER_MOUNT_INSTANCE_ISOLATION_CONFIRMED\n");
+        require(linux_unlink(b"/binderfs/probe\0".as_ptr())==0,b"BINDER_UNLINK_FAILED\n");
+        require(linux_open(b"/binderfs/probe\0".as_ptr(),2,0)==-2,b"BINDER_UNLINK_PATH_CONTROL_FAILED\n");
+        version=-1;
+        require(linux_ioctl(fd as u32,0xc0046209,(&mut version as *mut i32).cast())==0 && version==8,b"BINDER_OPEN_FD_AFTER_UNLINK_FAILED\n");
+        require(linux_open(b"/binderfs2/probe\0".as_ptr(),2,0)>=0,b"BINDER_SECOND_INSTANCE_AFFECTED_FAILED\n");
+        say(b"DOXAIZ_BINDER_UNLINK_LIFETIME_CONFIRMED\n");
         linux_exit(0)
     }
 }
