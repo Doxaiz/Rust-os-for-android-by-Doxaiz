@@ -1,3 +1,7 @@
+## Дополнительные примеры и Binder lifecycle runtime
+
+[Новый обзор17 source examples/10 repositories](FIRMWARE-TEST-EXAMPLES-2.md): KUnit/UML/QEMU/Avocado/labgrid/KernelCI/Android net_test, Lineage21 virtio source route. **47848369335 SUCCESS**, source39281fb: ARM32 Rust guest подтвердил exact EINVAL/EEXIST/ENOENT, independent binderfs instances, fd version8 после unlink и unaffected second device. [Evidence](evidence/arm32-binder-lifecycle-47848369335.json), full CI47848369124SUCCESS. Первые2прогона FAIL из-за неверного expected errno (EFAULT вместо driver EINVAL), не считаются PASS. **Transactions/HAL/GSI/phone RAM не проверены**, ready Android14 vendor kit ещё не найден, ветка source не installable image. **25–30%**, платных ресурсов нет.
+
 ## Новые способы проверки и реальный ARM32 Binder smoke
 
 Изучены **18 upstream файлов из 8 проектов**, составлена [матрица из 22 методов с примерами и ограничениями](FIRMWARE-TEST-METHODS.md). Не заявляется выполнение suites по чтению документации. **47837641076 SUCCESS**: собственный ARM32 Rust init в реальном ARM64 kernel guest смонтировал private binderfs, создал устройство, получил Binder protocol**8** реальным ioctl; wrong-size request→EINVAL22, invalid-fd→EBADF9. [Evidence](evidence/arm32-binder-47837641076.json). **Transactions/HAL/Android/GSI boot не проверены**. Найдена важная оговорка checkvintf: без --kernel kernel requirements skip. Новый Binder test не снимает newer-vendor/Android14 blocker. Готовность **25–30%**, платных ресурсов нет.

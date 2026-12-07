@@ -114,3 +114,7 @@ API latest releases вернул также публикации с датами
 ## Следующий выполненный kernel-interface тест
 
 **47837641076 SUCCESS:** ARM32 Rust init реально смонтировал private binderfs, создал Binder device и выполнил BINDER_VERSION, получив **8**. Неверный размер ioctl→EINVAL22, invalid fd→EBADF9. [Evidence](evidence/arm32-binder-47837641076.json). Это не Binder transactions/HAL/GSI compatibility. [Расширенное исследование: 22 метода, 18 источников/8 проектов](FIRMWARE-TEST-METHODS.md), включая VINTF/DSU/VTS/kselftest/LTP/syzkaller/Perfetto/bootstat и причины не запускать их вслепую. Готовность25–30%.
+
+## Дополнительный route search и guest regression result
+
+Найден lineage-21 source route virtio ARM64+ARM secondary с matching chained board configs, но не ready image. [Подробно:17 source examples и ограничения альтернативных сред](FIRMWARE-TEST-EXAMPLES-2.md). **47848369335 SUCCESS**: guest Rust ARM32 Binder lifecycle/independent mount/unlink semantics с exact errno controls. [Evidence](evidence/arm32-binder-lifecycle-47848369335.json). Это не Android boot; failed preliminary errno expectation сохранён явно.

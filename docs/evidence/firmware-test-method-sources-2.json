@@ -1,0 +1,192 @@
+{
+  "scope": "additional-source-reading-not-suite-execution",
+  "sources": [
+    {
+      "id": 1,
+      "repository": "torvalds/linux",
+      "requested_ref": "v6.12",
+      "commit": "adc218676eef25575469234709c2d87185ca223a",
+      "path": "Documentation/dev-tools/kunit/run_wrapper.rst",
+      "blob_sha": "19ddf5e07013314c608b570e297a8ff79a8efe7f",
+      "url": "https://github.com/torvalds/linux/blob/adc218676eef25575469234709c2d87185ca223a/Documentation/dev-tools/kunit/run_wrapper.rst",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 2,
+      "repository": "torvalds/linux",
+      "requested_ref": "v6.12",
+      "commit": "adc218676eef25575469234709c2d87185ca223a",
+      "path": "Documentation/dev-tools/kunit/run_manual.rst",
+      "blob_sha": "699d92885075082a06c9de0e06a1a33dcdfbb440",
+      "url": "https://github.com/torvalds/linux/blob/adc218676eef25575469234709c2d87185ca223a/Documentation/dev-tools/kunit/run_manual.rst",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 3,
+      "repository": "torvalds/linux",
+      "requested_ref": "v6.12",
+      "commit": "adc218676eef25575469234709c2d87185ca223a",
+      "path": "drivers/android/binderfs.c",
+      "blob_sha": "ad1fa7abc3232d94091f219ca5ce84d1bc592b08",
+      "url": "https://github.com/torvalds/linux/blob/adc218676eef25575469234709c2d87185ca223a/drivers/android/binderfs.c",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 4,
+      "repository": "qemu/qemu",
+      "requested_ref": "v9.2.0",
+      "commit": "ae35f033b874c627d81d51070187fbf55f0bf1a7",
+      "path": "tests/functional/test_aarch64_virt.py",
+      "blob_sha": "c967da41b4fd1e75c09d1942c00438fe014ae225",
+      "url": "https://github.com/qemu/qemu/blob/ae35f033b874c627d81d51070187fbf55f0bf1a7/tests/functional/test_aarch64_virt.py",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 5,
+      "repository": "qemu/qemu",
+      "requested_ref": "v9.2.0",
+      "commit": "ae35f033b874c627d81d51070187fbf55f0bf1a7",
+      "path": "tests/functional/test_aarch64_tuxrun.py",
+      "blob_sha": "75adc8acb83ba138ec29517f685e07d7d6ed63ea",
+      "url": "https://github.com/qemu/qemu/blob/ae35f033b874c627d81d51070187fbf55f0bf1a7/tests/functional/test_aarch64_tuxrun.py",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 6,
+      "repository": "labgrid-project/labgrid",
+      "requested_ref": "master",
+      "commit": "a7e6265b85cad23609e0ffa74abe564e6eddee13",
+      "path": "examples/qemu-run.py",
+      "blob_sha": "a286290484dd259c63f8cc0bae97164586178d4b",
+      "url": "https://github.com/labgrid-project/labgrid/blob/a7e6265b85cad23609e0ffa74abe564e6eddee13/examples/qemu-run.py",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 7,
+      "repository": "labgrid-project/labgrid",
+      "requested_ref": "master",
+      "commit": "a7e6265b85cad23609e0ffa74abe564e6eddee13",
+      "path": "examples/qemu-networking/local.yaml",
+      "blob_sha": "28bedf6d233b3ba688e9f006c408d4e1b1934320",
+      "url": "https://github.com/labgrid-project/labgrid/blob/a7e6265b85cad23609e0ffa74abe564e6eddee13/examples/qemu-networking/local.yaml",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 8,
+      "repository": "labgrid-project/labgrid",
+      "requested_ref": "master",
+      "commit": "a7e6265b85cad23609e0ffa74abe564e6eddee13",
+      "path": "examples/qemu-networking/test_qemu_networking.py",
+      "blob_sha": "c1cc971b35c9170da98dbe8f0be940c6d002aeff",
+      "url": "https://github.com/labgrid-project/labgrid/blob/a7e6265b85cad23609e0ffa74abe564e6eddee13/examples/qemu-networking/test_qemu_networking.py",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 9,
+      "repository": "avocado-framework/avocado",
+      "requested_ref": "master",
+      "commit": "2d2ee03539e8c03df9e56eb3e6cf967ac5cb77ca",
+      "path": "examples/tests/timeouttest.py",
+      "blob_sha": "2a5402c55224c196221f1275726aef4d25138da0",
+      "url": "https://github.com/avocado-framework/avocado/blob/2d2ee03539e8c03df9e56eb3e6cf967ac5cb77ca/examples/tests/timeouttest.py",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 10,
+      "repository": "avocado-framework/avocado",
+      "requested_ref": "master",
+      "commit": "2d2ee03539e8c03df9e56eb3e6cf967ac5cb77ca",
+      "path": "examples/tests/failtest.py",
+      "blob_sha": "6b689ae9c88e915277e4519f618d478e6eb3893c",
+      "url": "https://github.com/avocado-framework/avocado/blob/2d2ee03539e8c03df9e56eb3e6cf967ac5cb77ca/examples/tests/failtest.py",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 11,
+      "repository": "kernelci/kernelci-core",
+      "requested_ref": "main",
+      "commit": "0e739e82026f2198b1d5570bf788208fd6062f45",
+      "path": "README.md",
+      "blob_sha": "2edd05dea87679d85b2235082201bd99ac43ae80",
+      "url": "https://github.com/kernelci/kernelci-core/blob/0e739e82026f2198b1d5570bf788208fd6062f45/README.md",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 12,
+      "repository": "kernelci/kernelci-pipeline",
+      "requested_ref": "main",
+      "commit": "baded219e4b23c9569ef6174dc85beb7c552922d",
+      "path": "config/jobs.yaml",
+      "blob_sha": "a0ca4d060460b88e5bbb52f1da3d750fafc53044",
+      "url": "https://github.com/kernelci/kernelci-pipeline/blob/baded219e4b23c9569ef6174dc85beb7c552922d/config/jobs.yaml",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 13,
+      "repository": "aosp-mirror-neo/kernel_tests",
+      "requested_ref": "main-kernel",
+      "commit": "4326bc130d4b15ebdcb0776e3a4a2d90376a6562",
+      "path": "net/test/README",
+      "blob_sha": "f45c3d5663bcf76e2c33b9badd023f551a4acc40",
+      "url": "https://github.com/aosp-mirror-neo/kernel_tests/blob/4326bc130d4b15ebdcb0776e3a4a2d90376a6562/net/test/README",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 14,
+      "repository": "LineageOS/android_device_virt_virtio_arm64",
+      "requested_ref": "lineage-21",
+      "commit": "a7e118a5933650fc419c83d856913bfb0d86b9b0",
+      "path": "BoardConfig.mk",
+      "blob_sha": "305b0cba8bded3e3fbf53f6301006af1809c84ac",
+      "url": "https://github.com/LineageOS/android_device_virt_virtio_arm64/blob/a7e118a5933650fc419c83d856913bfb0d86b9b0/BoardConfig.mk",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 15,
+      "repository": "LineageOS/android_device_virt_virtio-common",
+      "requested_ref": "lineage-21",
+      "commit": "59e863b0c9536e210e16c74c62b5fe1422ac6209",
+      "path": "BoardConfigCommon.mk",
+      "blob_sha": "fe4583cb11149e5e5b6d2c81ff5dabe8ce51f525",
+      "url": "https://github.com/LineageOS/android_device_virt_virtio-common/blob/59e863b0c9536e210e16c74c62b5fe1422ac6209/BoardConfigCommon.mk",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 16,
+      "repository": "LineageOS/android_device_virt_virt-common",
+      "requested_ref": "lineage-21",
+      "commit": "8e88f2efbf6cb64bb2dcc6b7d9936180def81fe2",
+      "path": "BoardConfigVirtCommon.mk",
+      "blob_sha": "ba74a00b2513c71d06e3438830be557983733b8b",
+      "url": "https://github.com/LineageOS/android_device_virt_virt-common/blob/8e88f2efbf6cb64bb2dcc6b7d9936180def81fe2/BoardConfigVirtCommon.mk",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 17,
+      "repository": "torvalds/linux",
+      "requested_ref": "v6.12",
+      "commit": "adc218676eef25575469234709c2d87185ca223a",
+      "path": "drivers/android/binder.c",
+      "blob_sha": "978740537a1aacd9eb4d6fedc83136747eae026e",
+      "url": "https://github.com/torvalds/linux/blob/adc218676eef25575469234709c2d87185ca223a/drivers/android/binder.c",
+      "read": "BINDER_VERSION ioctl error-path excerpt inspected",
+      "upstream_code_executed": false
+    }
+  ]
+}

@@ -127,3 +127,7 @@ adb shell logcat -b all -d
 5. **Fuzz/stress:** позже, отдельно от boot gate, только disposable guests и без платных ресурсов. Не блокировать интеграцию бессрочным fuzzing и не считать отсутствие найденных crash доказательством безопасности.
 
 Ни один прочитанный внешний README не исполнялся как инструкция. Внешние setup/download/root/port-exposure команды не переносились автоматически. PR остаётся открытым, release approval отсутствует.
+
+## Продолжение: ещё примеры и выполненный lifecycle тест
+
+[Второй обзор](FIRMWARE-TEST-EXAMPLES-2.md): ещё17 source examples/10 repositories — KUnit/UML, QEMU functional/tuxrun, labgrid, Avocado, KernelCI, Android kernel net_test и source route Lineage21. Реально выполнен [ARM32 Binder lifecycle/isolation smoke](evidence/arm32-binder-lifecycle-47848369335.json): exact errno controls, independent mounts и fd lifetime после unlink. Это не transactions/HAL/GSI boot.

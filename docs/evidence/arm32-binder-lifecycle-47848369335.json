@@ -1,0 +1,51 @@
+{
+  "scope": "Rust-ARM32-guest-Binder-lifecycle-instance-isolation-not-Android",
+  "run_url": "https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47848369335",
+  "source_commit": "39281fbe9976961bbfeaa6db6e4b733cbb482336",
+  "conclusion": "success",
+  "same_pinned_kernel_as": "arm-kernel-rust-init-47629371302.json",
+  "protocol_version": 8,
+  "additional_runtime_checks": {
+    "null_pointer_BINDER_VERSION_errno": 22,
+    "duplicate_BINDER_CTL_ADD_name_errno": 17,
+    "separate_binderfs_mount_has_no_first_mount_device_errno": 2,
+    "same_device_name_created_independently_in_second_mount": true,
+    "second_mount_device_version": 8,
+    "unlink_first_mount_device_succeeds": true,
+    "open_after_unlink_errno": 2,
+    "existing_open_fd_still_version_8_after_unlink": true,
+    "second_mount_device_still_openable_after_first_unlink": true
+  },
+  "not_tested": [
+    "Binder transactions",
+    "Linux namespace separation",
+    "SELinux mediation",
+    "Android HAL",
+    "Android/GSI boot",
+    "phone performance or RAM"
+  ],
+  "prior_failed_runs": [
+    {
+      "id": 47847884611,
+      "reason": "null-pointer expected EFAULT assumption failed; not a PASS"
+    },
+    {
+      "id": 47848135469,
+      "reason": "diagnostic marker confirms BINDER_NULL_POINTER_CONTROL_FAILED; artifact downloads blocked; not a PASS"
+    }
+  ],
+  "correction": "BINDER_VERSION put_user failure returns EINVAL in inspected reference driver; exact -22 expectation then confirmed by runtime, not relaxed to arbitrary errors",
+  "full_ci": {
+    "id": 47848369124,
+    "conclusion": "success"
+  },
+  "api_notices": {
+    "Ready ARM kernel ARM32 init NOT Android boot": "scope=ready-arm64-kernel-own-arm32-init-not-android\nkernel_banner=[    0.000000][    T0] Linux version 6.18.32-4k-g604b22fb250f (root@1b9aea7f9186) (Android (15071444, +pgo, +bolt, +lto, +mlgo, based on r596125) clang version 22.0.2 (https://android.googlesource.com/toolchain/llvm-project de03d430485c884861198b25459851f429cbdbad), LLD 22.0.2 (/mnt/disks/build-disk/src/googleplex-android/llvm-r596125-release/out/llvm-project/llvm de03d430485c884861198b25459851f429cbdbad)) #1 SMP PREEMPT Tue Oct 20 03:10:24 UTC 2026\narm32_rust_init_marker_seen=true\narm32_binder_version=8\nbinder_wrong_size_ioctl_errno=22\nbinder_invalid_fd_ioctl_errno=9\nbinder_null_pointer_errno=22\nbinder_duplicate_name_errno=17\nbinder_two_mount_instance_isolation=true\nbinder_unlink_path_errno=2\nbinder_open_fd_after_unlink_version=8\nbinder_transactions_tested=false\nandroid_hal_tested=false\ninit_exit_expected_kernel_panic_seen=true\nqemu_exit=0\nkvm_used=false\nandroid_boot_attempted=false\nselected_gsi_loaded=false\nboot_approved=false\n",
+    "Binder lifecycle diagnostic markers": "DOXAIZ_ARM32_RUST_INIT_EXECUTED_NOT_ANDROID\nDOXAIZ_ARM32_BINDER_VERSION_8_CONFIRMED\nDOXAIZ_BINDER_NEGATIVE_CONTROLS_EINVAL_EBADF_CONFIRMED\nDOXAIZ_BINDER_NULL_EINVAL_DUPLICATE_EEXIST_CONFIRMED\nDOXAIZ_BINDER_MOUNT_INSTANCE_ISOLATION_CONFIRMED\nDOXAIZ_BINDER_UNLINK_LIFETIME_CONFIRMED",
+    "Ready ARM kernel config NOT boot": "scope=static-ready-kit-kernel-config-not-boot\nboot_header_version=4\nkernel_format=arm64-uncompressed-Image\nkernel_bytes=47606272\nconfig_decoded_bytes=239229\nCONFIG_ARM64=y\nCONFIG_COMPAT=y\nCONFIG_ANDROID_BINDER_IPC=y\nCONFIG_ANDROID_BINDERFS=y\nCONFIG_ANDROID_BINDER_IPC_32BIT=unknown\nCONFIG_VIRTIO=y\nCONFIG_VIRTIO_BLK=y\nCONFIG_VIRTIO_PCI=y\nCONFIG_EXT4_FS=y\nCONFIG_SECURITY_SELINUX=y\narm32_userspace_kernel_prerequisite=present-not-sufficient\nselected_gsi_compatibility_verified=false\nandroid_boot_attempted=false\nboot_approved=false\n"
+  },
+  "guest_network": "disabled",
+  "host_binder_modified": false,
+  "paid_resources_created": false,
+  "downloaded_binaries_deleted": true
+}
