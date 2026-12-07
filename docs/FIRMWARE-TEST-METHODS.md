@@ -33,7 +33,7 @@
 
 ## 2. Новый выполненный пример: ARM32 Binder compat ioctl
 
-[Run **47837641076**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47837641076), source **cb55ea4**, SUCCESS. [Exact evidence](evidence/arm32-binder-47837641076.json).
+[Run **47837641076**](https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47837641076), source **cb55ea4**, SUCCESS. Full CI **47837640404 SUCCESS**; локально 28 Python tests (1 skip), 198 внутренних ссылок без ошибок. [Exact evidence](evidence/arm32-binder-47837641076.json).
 
 Реально загружены тот же pinned готовый ARM64 kernel и собственный **Rust no_std ARM32 init**, не Android runtime. Внутри disposable guest, не на host:
 
