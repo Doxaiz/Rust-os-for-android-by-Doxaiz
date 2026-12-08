@@ -1,0 +1,154 @@
+{
+  "scope": "original-full-matched-Lineage-x86_64-VM-not-selected-ARM-GSI",
+  "archive": {
+    "repository": "jqssun/android-lineage-qemu",
+    "tag": "v2026.10.20",
+    "name": "UTM-VM-lineage-24.0-20261020-jqssun-virtio_x86_64.zip",
+    "bytes": 1198641966,
+    "sha256": "1402705616973efbbf52af800080ede13459128907be427f3ce2f31424fe1a35",
+    "verified": true
+  },
+  "runs": [
+    {
+      "url": "https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/48065162466",
+      "source_commit": "7d631b0",
+      "conclusion": "failure-boot-gate-not-met",
+      "notice": {
+        "scope": "original-ready-Lineage-x86_64-VM-not-ARM-GSI-or-DoxaizOS",
+        "guest_memory_mib": 2048,
+        "selected_gsi_attached": false,
+        "phone_compatibility_verified": false,
+        "boot_completed": false,
+        "performance_measured": false,
+        "release_approved": false,
+        "assets": {
+          "efi_vars.fd": 335360,
+          "vda.qcow2": 2420310016,
+          "vdb.qcow2": 196864
+        },
+        "qemu_exit_before_cleanup": 1,
+        "observation": "no confirmed Android boot within budget; not boot PASS",
+        "serial_diagnostics": []
+      }
+    },
+    {
+      "url": "https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/48065509760",
+      "source_commit": "5be517e",
+      "conclusion": "failure-boot-gate-not-met",
+      "notice": {
+        "scope": "original-ready-Lineage-x86_64-VM-not-ARM-GSI-or-DoxaizOS",
+        "guest_memory_mib": 2048,
+        "selected_gsi_attached": false,
+        "phone_compatibility_verified": false,
+        "boot_completed": false,
+        "performance_measured": false,
+        "release_approved": false,
+        "assets": {
+          "efi_vars.fd": 335360,
+          "vda.qcow2": 2420310016,
+          "vdb.qcow2": 196864
+        },
+        "efi_vars_input_format": "qcow2",
+        "efi_vars_virtual_bytes": 540672,
+        "qemu_exit_before_cleanup": null,
+        "observation": "no confirmed Android boot within budget; not boot PASS",
+        "qemu_diagnostics": "qemu-system-x86_64: terminating on signal 15 from pid 3181 (python3)\n",
+        "serial_diagnostics": [
+          "[   54.469999][    T1] init: Sending SIGKILL to service 'idmap2d' (pid 1393) process group...",
+          "[   54.994294][    T1] init: starting service 'idmap2d'...",
+          "[   55.024780][    T1] init: ... started service 'idmap2d' has pid 2239",
+          "[   55.030984][    T1] init: Control message: Processed ctl.start for 'idmap2d' from pid: 653 (system_server)",
+          "[   65.082501][    T1] init: Sending SIGKILL to service 'idmap2d' (pid 2239) process group...",
+          "[   65.096163][    T1] init: Control message: Processed ctl.stop for 'idmap2d' from pid: 653 (system_server)",
+          "[   65.099529][    T1] init: Service 'idmap2d' (pid 2239) received SIGKILL",
+          "[   65.107892][    T1] init: Sending SIGKILL to service 'idmap2d' (pid 2239) process group..."
+        ]
+      }
+    },
+    {
+      "url": "https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/48068060908",
+      "source_commit": "470ef3ef53ecc119ebaae186d438837f1b0237f4",
+      "conclusion": "failure-boot-gate-not-met",
+      "notice": {
+        "scope": "original-ready-Lineage-x86_64-VM-not-ARM-GSI-or-DoxaizOS",
+        "guest_memory_mib": 2048,
+        "selected_gsi_attached": false,
+        "phone_compatibility_verified": false,
+        "boot_completed": false,
+        "performance_measured": false,
+        "release_approved": false,
+        "assets": {
+          "efi_vars.fd": 335360,
+          "vda.qcow2": 2420310016,
+          "vdb.qcow2": 196864
+        },
+        "efi_vars_input_format": "qcow2",
+        "efi_vars_virtual_bytes": 540672,
+        "last_adb_connect": {
+          "exit": 0,
+          "text": "already connected to 127.0.0.1:15555\n"
+        },
+        "last_boot_property_query": {
+          "exit": 1,
+          "text": "error: closed\n"
+        },
+        "qemu_exit_before_cleanup": null,
+        "observation": "no confirmed Android boot within budget; not boot PASS",
+        "qemu_diagnostics": "qemu-system-x86_64: terminating on signal 15 from pid 3202 (python3)\n",
+        "system_server_named_in_serial": true,
+        "adbd_diagnostics": [
+          "[   41.825216][    T1] init: processing action (init.svc.adbd=stopped) from (/system/etc/init/hw/init.usb.configfs.rc:14)",
+          "[   41.870699][    T1] init: starting service 'adbd'...",
+          "[   41.874816][    T1] init: Created socket '/dev/socket/adbd', mode 660, user 1000, group 1000",
+          "[   41.884036][    T1] init: ... started service 'adbd' has pid 2009",
+          "[   42.962490][  T242] type=1107 audit(1796735789.064:61): uid=0 auid=4294967295 ses=4294967295 subj=u:r:init:s0 msg='avc:  denied  { set } for property=ctl.start$mdnsd pid=2009 uid=2000 gid=2000 scontext=u:r:adbd_tradeinmode:s0 tcontext=u:object_r:ctl_start_prop:s0 tclass=property_service permissiv"
+        ],
+        "serial_diagnostics": [
+          "[   49.838317][    T1] init: Sending SIGKILL to service 'idmap2d' (pid 1397) process group...",
+          "[   49.969632][    T1] init: starting service 'idmap2d'...",
+          "[   49.989118][    T1] init: ... started service 'idmap2d' has pid 2197",
+          "[   49.998162][    T1] init: Control message: Processed ctl.start for 'idmap2d' from pid: 639 (system_server)",
+          "[   60.082553][    T1] init: Sending SIGKILL to service 'idmap2d' (pid 2197) process group...",
+          "[   60.103397][    T1] init: Control message: Processed ctl.stop for 'idmap2d' from pid: 639 (system_server)",
+          "[   60.107332][    T1] init: Service 'idmap2d' (pid 2197) received SIGKILL",
+          "[   60.117501][    T1] init: Sending SIGKILL to service 'idmap2d' (pid 2197) process group..."
+        ]
+      }
+    }
+  ],
+  "confirmed": [
+    "matched disks and EFI downloaded/checked",
+    "EFI variables .fd is qcow2 virtual540672",
+    "original Android init logs",
+    "system_server named as sender of init control messages",
+    "adbd running with adbd_tradeinmode SELinux context in diagnostic log",
+    "ADB connect returns already connected but getprop fails error closed"
+  ],
+  "not_confirmed": [
+    "sys.boot_completed",
+    "healthy framework",
+    "recovery/setup UI",
+    "guest meminfo",
+    "RAM improvement",
+    "selected ARM GSI boot",
+    "phone compatibility"
+  ],
+  "reference_source": {
+    "url": "https://github.com/aosp-mirror-neo/platform_packages_modules_adb/blob/1cf2f017d312f73b3dc53bda85ef2610e35a80e9/daemon/tradeinmode.cpp",
+    "blob_sha": "2b27e50d2ab8a7269e1e1ae64bf6bb15f634497f",
+    "observation": "allow_tradeinmode_command restricts commands, consistent with blocked arbitrary shell. Not proven exact source revision of tested ROM."
+  },
+  "security_controls_disabled_for_adb": false,
+  "phone_modified": false,
+  "paid_resources_created": false,
+  "full_ci": {
+    "id": 48068060979,
+    "conclusion": "success-not-VM-boot-success"
+  },
+  "local_tests": {
+    "count": 32,
+    "skipped": 1,
+    "link_check_count": 218,
+    "broken_links": 0
+  }
+}
