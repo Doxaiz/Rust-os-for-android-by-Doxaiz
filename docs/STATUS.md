@@ -1,3 +1,7 @@
+## Original Android recovery boundary: реальный second-stage init, не GSI boot
+
+**48060472976 observation SUCCESS, guest TIMEOUT124**: pinned ready recovery + TCG + lab-only arm64.nobti дал настоящий `init second stage started!` и попытку старта servicemanager. Без disks/GSI/vendor; framework/recovery UI не подтверждены. Baseline48060284790 упал BTI; его init classifier false positive от auto-init отозван и исправлен. [Маршрут/риски](READY-RECOVERY-BOUNDARY.md), [evidence](evidence/recovery-boundary-48060472976.json). Rust bounded ramdisk extraction +4tests. Это другой ARM64 recovery, не наша ARM32 Android14 прошивка. **25–30%**.
+
 ## Дополнительные примеры и Binder lifecycle runtime
 
 [Новый обзор17 source examples/10 repositories](FIRMWARE-TEST-EXAMPLES-2.md): KUnit/UML/QEMU/Avocado/labgrid/KernelCI/Android net_test, Lineage21 virtio source route. **47848369335 SUCCESS**, source39281fb: ARM32 Rust guest подтвердил exact EINVAL/EEXIST/ENOENT, independent binderfs instances, fd version8 после unlink и unaffected second device. [Evidence](evidence/arm32-binder-lifecycle-47848369335.json), full CI47848369124SUCCESS. Первые2прогона FAIL из-за неверного expected errno (EFAULT вместо driver EINVAL), не считаются PASS. **Transactions/HAL/GSI/phone RAM не проверены**, ready Android14 vendor kit ещё не найден, ветка source не installable image. **25–30%**, платных ресурсов нет.

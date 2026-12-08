@@ -118,3 +118,7 @@ API latest releases вернул также публикации с датами
 ## Дополнительный route search и guest regression result
 
 Найден lineage-21 source route virtio ARM64+ARM secondary с matching chained board configs, но не ready image. [Подробно:17 source examples и ограничения альтернативных сред](FIRMWARE-TEST-EXAMPLES-2.md). **47848369335 SUCCESS**: guest Rust ARM32 Binder lifecycle/independent mount/unlink semantics с exact errno controls. [Evidence](evidence/arm32-binder-lifecycle-47848369335.json). Это не Android boot; failed preliminary errno expectation сохранён явно.
+
+## Original Android init boundary experiment
+
+[Новый recovery route](READY-RECOVERY-BOUNDARY.md): original ready recovery в QEMU TCG с lab-only arm64.nobti дошёл до настоящего Android init second stage/attempt servicemanager, **timeout124, не boot PASS**. Без workaround BTI panic, initial log classifier false positive отозван. [Exact evidence](evidence/recovery-boundary-48060472976.json). Наша GSI не подключалась. Дополнительно исключён внешний cloud x86 builder и найден source-only A64 lineage21 profile.

@@ -1,0 +1,118 @@
+{
+  "scope": "original-ready-recovery-Android-init-boundary-not-selected-GSI-boot",
+  "artifact": {
+    "repository": "jqssun/android-lineage-qemu",
+    "tag": "v2026.10.20",
+    "name": "recovery_arm64only.img",
+    "bytes": 63913984,
+    "sha256": "973ca1856da166370163402b57992fd91ea81aff5dd59efc34bf1c707db741fb",
+    "digest_and_size_verified": true
+  },
+  "baseline": {
+    "run_id": 48060284790,
+    "source_commit": "8ff3fb40fcfaa4f684cea77ccf59a34212cfb53a",
+    "observation_workflow_conclusion": "success-not-Android-boot-success",
+    "actual_guest_result": "BTI fatal exception panic",
+    "original_notice": {
+      "scope": "original-recovery-no-disks-boundary-observation-not-GSI-boot",
+      "qemu_exit": 0,
+      "timed_out": false,
+      "kernel_banner_seen": true,
+      "android_init_log_seen": true,
+      "selected_gsi_attached": false,
+      "vendor_disk_attached": false,
+      "android_framework_boot_verified": false,
+      "recovery_ui_verified": false,
+      "boot_approved": false,
+      "diagnostic_lines": [
+        "[    0.000000][    T0] mem auto-init: stack:all(zero), heap alloc:on, heap free:off",
+        "[    0.000000][    T0] rcu: srcu_init: Setting srcu_struct sizes based on contention.",
+        "[    3.853424][    T1] Kernel panic - not syncing: Oops - BTI: Fatal exception"
+      ]
+    },
+    "correction": "android_init_log_seen=true was FALSE POSITIVE matching kernel auto-init lines; no genuine init evidence in retained baseline lines. Fixed anchored-whitespace init token and classifier controls next run."
+  },
+  "diagnostic_nobti_run": {
+    "url": "https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/48060472976",
+    "source_commit": "a1a6da3",
+    "observation_workflow_conclusion": "success-observation-only",
+    "actual_guest_result": "90-second timeout exit124, not boot PASS",
+    "notice": {
+      "scope": "original-recovery-no-disks-boundary-observation-not-GSI-boot",
+      "qemu_exit": 124,
+      "timed_out": true,
+      "kernel_banner_seen": true,
+      "android_init_log_seen": true,
+      "lab_kernel_arg_arm64_nobti": true,
+      "selected_gsi_attached": false,
+      "vendor_disk_attached": false,
+      "android_framework_boot_verified": false,
+      "recovery_ui_verified": false,
+      "boot_approved": false,
+      "diagnostic_lines": [
+        "[    4.438706][    T1] init: DM_DEV_STATUS failed for system_ext: Bad file descriptor",
+        "[    4.438982][    T1] init: Could not update logical partition",
+        "[    4.441235][    T1] init: DM_DEV_STATUS failed for system_ext: Bad file descriptor",
+        "[    4.441531][    T1] init: Could not update logical partition",
+        "[    4.443324][    T1] init: DM_DEV_STATUS failed for product: Bad file descriptor",
+        "[    4.443657][    T1] init: Could not update logical partition",
+        "[    4.445702][    T1] init: DM_DEV_STATUS failed for product: Bad file descriptor",
+        "[    4.445988][    T1] init: Could not update logical partition",
+        "[    4.989818][    T1] printk: init: 9 output lines suppressed due to ratelimiting",
+        "[    5.234592][    T1] init: init second stage started!",
+        "[    5.830618][    T1] init: [libfstab] Using Android DT directory /proc/device-tree/firmware/android/",
+        "[    5.887364][    T1] init: Overriding previous property 'ro.config.notification_sound':'OnTheHunt.ogg' with new value 'Argon.ogg'",
+        "[    5.887836][    T1] init: Overriding previous property 'ro.config.alarm_alert':'Alarm_Classic.ogg' with new value 'Hassium.ogg'",
+        "[   15.539116][   T63] init: Wait for property 'ro.cold_boot_done=true' took 9190ms",
+        "[   15.542515][    T1] init: processing action (CheckTradeInModeStatus) from (<Builtin Action>:0)",
+        "[   15.543870][    T1] init: processing action (SetMmapRndBits) from (<Builtin Action>:0)",
+        "[   15.561421][    T1] init: processing action (KeychordInit) from (<Builtin Action>:0)",
+        "[   15.562531][    T1] init: processing action (init) from (/system/etc/init/hw/init.rc:13)",
+        "[   15.581176][    T1] init: Command 'symlink /system/bin /bin' action=init (/system/etc/init/hw/init.rc:22) took 1ms and failed: symlink() failed: File exists",
+        "[   15.583553][    T1] init: Command 'symlink /system/etc /etc' action=init (/system/etc/init/hw/init.rc:23) took 1ms and failed: symlink() failed: File exists",
+        "[   15.585766][    T1] init: Command 'rmdir /sbin' action=init (/system/etc/init/hw/init.rc:24) took 0ms and failed: rmdir() failed: No such file or directory",
+        "[   15.630786][    T1] init: starting service 'servicemanager'..."
+      ]
+    },
+    "derived_confirmed": [
+      "real Android init second-stage log",
+      "init attempt to start servicemanager",
+      "logical partition update errors with no disks attached"
+    ],
+    "not_confirmed": [
+      "servicemanager running or healthy",
+      "Android framework boot",
+      "recovery UI",
+      "selected/modified GSI execution",
+      "Android14 compatibility",
+      "device trust",
+      "performance improvement"
+    ],
+    "lab_only_security_change": "arm64.nobti disables kernel userspace BTI enforcement for diagnostic; NOT a release recommendation"
+  },
+  "guest": {
+    "machine": "virt,gic-version=3",
+    "cpu": "max",
+    "accelerator": "tcg",
+    "cpus": 2,
+    "memory_mib": 2048,
+    "network": "none",
+    "attached_disks": 0,
+    "semihosting": false,
+    "host_devices_passed": false
+  },
+  "parser_tests": 4,
+  "binary_inputs_deleted": true,
+  "paid_resources_created": false,
+  "parser_and_existing_guest_regression": {
+    "run_id": 48060286998,
+    "conclusion": "success",
+    "tests": 4,
+    "note": "Existing Rust ARM32 Binder lifecycle smoke repeated after parser changes; not original Android recovery success."
+  },
+  "full_ci": {
+    "run_id": 48060284808,
+    "conclusion": "success",
+    "note": "Existing emulator/Launcher CI is not selected GSI boot."
+  }
+}
