@@ -1,0 +1,54 @@
+name: Free ARM64 host feasibility (NOT Android boot)
+on:
+  push:
+    branches: ['arena/**']
+    paths:
+      - '.github/workflows/arm-host-probe.yml'
+      - 'core/crates/doxaiz-hardening/src/host_probe_main.rs'
+      - 'core/crates/doxaiz-hardening/src/tcg_probe_main.rs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host-probe:
+    # Standard public-repo runner only, not larger/self-hosted/paid resources.
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build one-shot Rust observation without external dependencies
+        run: |
+          mkdir -p reports/arm-host
+          rustc --edition=2021 -O core/crates/doxaiz-hardening/src/host_probe_main.rs -o reports/arm-host/probe
+      - name: Observe host only, no package install or virtual-machine launch
+        run: |
+          reports/arm-host/probe > reports/arm-host/result.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          text = Path('reports/arm-host/result.txt').read_text()
+          assert len(text) < 6000
+          print('::notice title=Free ARM host observation NOT boot::' + text.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PY
+      - name: Install distro QEMU for explicit TCG experiment (no KVM configuration)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-arm
+      - name: Execute authored ARM32 instruction fixture, NOT Android
+        run: |
+          rustc --edition=2021 -O core/crates/doxaiz-hardening/src/tcg_probe_main.rs -o reports/arm-host/tcg-probe
+          reports/arm-host/tcg-probe > reports/arm-host/tcg.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          text = Path('reports/arm-host/tcg.txt').read_text()
+          assert len(text) < 6000
+          print('::notice title=ARM32 TCG instruction smoke NOT Android boot::' + text.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PY
+      - name: Keep small observation only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arm-host-observation-${{ github.run_id }}
+          path: reports/arm-host/*.txt
+          retention-days: 7

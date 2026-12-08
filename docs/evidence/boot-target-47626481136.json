@@ -1,0 +1,19 @@
+{
+  "scope": "runtime-vs-existing-free-reference-guest-architecture-only",
+  "run_url": "https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47626481136",
+  "source_commit": "e249b1febe6ed2f1149f3e57e71456d7115da54f",
+  "workflow_conclusion": "success-diagnostic-not-boot-test",
+  "input_image_sha256": "74d8cc04bd140e173ad5e94e4216bb8769939b4290cd76727f3f877ccf05df08",
+  "extracted_runtime_path": "/system/bin/app_process32",
+  "runtime_elf_bits": 32,
+  "runtime_elf_machine": 40,
+  "reference_target": "aosp_cf_x86_64_only_phone-userdebug",
+  "reference_guest_machine": 62,
+  "direct_architecture_mismatch": true,
+  "phone_abi_verified": false,
+  "arm_full_system_emulation_tested": false,
+  "boot_attempted": false,
+  "boot_approved": false,
+  "api_boot_target_report": "scope=runtime-vs-current-free-reference-target-only\nruntime_elf_bits=32\nruntime_elf_machine=40\ncurrent_reference_target=aosp_cf_x86_64_only_phone-userdebug\nreference_guest_machine=62\nreference_acceleration=KVM-on-x86_64\ndirect_boot_architecture_mismatch=true\narchitecture_match_would_not_prove_boot=true\nreference_kernel_vendor_compatible=false\nphone_abi_verified=false\narm_full_system_emulation_tested=false\nboot_attempted=false\nboot_approved=false\n",
+  "note": "Guest target taken from committed reference workflow, not runtime probing of a running VM. No claim ARM emulation is impossible; no arbitrary-image boot attempted. Prior full image normalization/preservation/AVB lab experiments also passed in same run."
+}

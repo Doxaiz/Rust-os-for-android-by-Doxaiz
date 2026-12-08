@@ -1,0 +1,38 @@
+{
+  "scope": "ARM32-on-ARM64-Binder-version-ioctl-not-Android-or-HAL-test",
+  "run_url": "https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47837641076",
+  "source_commit": "cb55ea4fb20f1f9f150a1044088e53079ec7cf27",
+  "conclusion": "success",
+  "kernel": "same pinned Lineage virtio 6.18.32 boot image as arm-kernel-rust-init-47629371302.json",
+  "guest_init": "own Rust no_std ELF32 ARM machine40",
+  "guest_only_steps": [
+    "mkdir /binderfs",
+    "mount binder filesystem",
+    "open binder-control",
+    "BINDER_CTL_ADD with sizeof(binderfs_device)=264",
+    "open new private binder device",
+    "BINDER_VERSION ioctl from ARM32 process",
+    "wrong-size version ioctl must return -22",
+    "invalid-fd version ioctl must return -9"
+  ],
+  "protocol_version_observed": 8,
+  "negative_controls": {
+    "wrong_size_request": "EINVAL 22",
+    "invalid_descriptor": "EBADF 9"
+  },
+  "binder_transactions_tested": false,
+  "hal_tested": false,
+  "android_boot_attempted": false,
+  "selected_gsi_loaded": false,
+  "device_trust_verified": false,
+  "paid_resources_created": false,
+  "api_notices": {
+    "Ready ARM kernel ARM32 init NOT Android boot": "scope=ready-arm64-kernel-own-arm32-init-not-android\nkernel_banner=[    0.000000][    T0] Linux version 6.18.32-4k-g604b22fb250f (root@1b9aea7f9186) (Android (15071444, +pgo, +bolt, +lto, +mlgo, based on r596125) clang version 22.0.2 (https://android.googlesource.com/toolchain/llvm-project de03d430485c884861198b25459851f429cbdbad), LLD 22.0.2 (/mnt/disks/build-disk/src/googleplex-android/llvm-r596125-release/out/llvm-project/llvm de03d430485c884861198b25459851f429cbdbad)) #1 SMP PREEMPT Tue Oct 20 03:10:24 UTC 2026\narm32_rust_init_marker_seen=true\narm32_binder_version=8\nbinder_wrong_size_ioctl_errno=22\nbinder_invalid_fd_ioctl_errno=9\nbinder_transactions_tested=false\nandroid_hal_tested=false\ninit_exit_expected_kernel_panic_seen=true\nqemu_exit=0\nkvm_used=false\nandroid_boot_attempted=false\nselected_gsi_loaded=false\nboot_approved=false\n",
+    "Ready ARM kernel config NOT boot": "scope=static-ready-kit-kernel-config-not-boot\nboot_header_version=4\nkernel_format=arm64-uncompressed-Image\nkernel_bytes=47606272\nconfig_decoded_bytes=239229\nCONFIG_ARM64=y\nCONFIG_COMPAT=y\nCONFIG_ANDROID_BINDER_IPC=y\nCONFIG_ANDROID_BINDERFS=y\nCONFIG_ANDROID_BINDER_IPC_32BIT=unknown\nCONFIG_VIRTIO=y\nCONFIG_VIRTIO_BLK=y\nCONFIG_VIRTIO_PCI=y\nCONFIG_EXT4_FS=y\nCONFIG_SECURITY_SELINUX=y\narm32_userspace_kernel_prerequisite=present-not-sufficient\nselected_gsi_compatibility_verified=false\nandroid_boot_attempted=false\nboot_approved=false\n"
+  },
+  "full_ci": {
+    "run_url": "https://github.com/Doxaiz/Rust-os-for-android-by-Doxaiz/actions/runs/47837640404",
+    "conclusion": "success",
+    "note": "Stock emulator or Launcher jobs do not prove selected GSI boot."
+  }
+}

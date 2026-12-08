@@ -1,0 +1,68 @@
+name: Original ARM recovery boot boundary (NOT GSI boot)
+on:
+  push:
+    branches: ['arena/**']
+    paths:
+      - '.github/workflows/recovery-boundary.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  observation:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch exact original recovery and validate bytes, no host execution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p reports/recovery-boundary
+          gh release download v2026.10.20 --repo jqssun/android-lineage-qemu --pattern recovery_arm64only.img --dir reports/recovery-boundary
+          echo '973ca1856da166370163402b57992fd91ea81aff5dd59efc34bf1c707db741fb  reports/recovery-boundary/recovery_arm64only.img' | sha256sum --check --strict
+          test "$(stat -c %s reports/recovery-boundary/recovery_arm64only.img)" = 63913984
+      - name: Rust bounded extraction, no ramdisk unpack or file execution on host
+        run: |
+          rustc --edition=2021 --test core/crates/doxaiz-hardening/src/kernel_kit_main.rs -o reports/recovery-boundary/tests
+          reports/recovery-boundary/tests
+          rustc --edition=2021 -O core/crates/doxaiz-hardening/src/kernel_kit_main.rs -o reports/recovery-boundary/probe
+          reports/recovery-boundary/probe reports/recovery-boundary/recovery_arm64only.img reports/recovery-boundary/Image reports/recovery-boundary/ramdisk > reports/recovery-boundary/static.txt
+      - name: Observe original ramdisk with no attached disks, no guest network or host devices
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-arm
+          set +e
+          timeout 90s qemu-system-aarch64 -machine virt,gic-version=3 -cpu max -accel tcg -smp 2 -m 2048 -display none -monitor none -serial stdio -nic none -no-reboot -kernel reports/recovery-boundary/Image -initrd reports/recovery-boundary/ramdisk -append 'console=ttyAMA0 earlycon=pl011,0x9000000 androidboot.console=ttyAMA0 androidboot.hardware=virtio androidboot.force_normal_boot=0 arm64.nobti panic=-1' > reports/recovery-boundary/serial.txt 2>&1
+          result=$?
+          set -e
+          export QEMU_EXIT="$result"
+          python3 - <<'PY'
+          import os,json,re
+          from pathlib import Path
+          root=Path('reports/recovery-boundary')
+          text=(root/'serial.txt').read_text(errors='replace')
+          assert len(text)<2*1024*1024, 'oversized serial'
+          assert 'Linux version ' in text, 'kernel did not reach banner'
+          code=int(os.environ['QEMU_EXIT'])
+          assert code in (0,124), 'unexpected emulator failure; not an accepted observation'
+          is_init=lambda line: re.search(r'(?:^|\s)init:\s',line) is not None
+          init_lines=[l for l in text.splitlines() if is_init(l) or 'libfs_mgr' in l or 'Kernel panic' in l]
+          assert not is_init('mem auto-init: stack:all'), 'init classifier false positive'
+          assert is_init('[    1.2][ T1] init: first stage started!')
+          report={'scope':'original-recovery-no-disks-boundary-observation-not-GSI-boot','qemu_exit':code,'timed_out':code==124,'kernel_banner_seen':True,'android_init_log_seen':any(is_init(l) for l in init_lines),'lab_kernel_arg_arm64_nobti':True,'selected_gsi_attached':False,'vendor_disk_attached':False,'android_framework_boot_verified':False,'recovery_ui_verified':False,'boot_approved':False,'diagnostic_lines':init_lines[-22:]}
+          (root/'result.txt').write_text(json.dumps(report,indent=2)+'\n')
+          message=json.dumps(report)
+          print('::notice title=Original recovery boundary NOT GSI boot::'+message.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PY
+      - name: Delete guest binaries on every outcome
+        if: always()
+        run: rm -f reports/recovery-boundary/recovery_arm64only.img reports/recovery-boundary/Image reports/recovery-boundary/ramdisk reports/recovery-boundary/probe reports/recovery-boundary/tests
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: recovery-boundary-${{ github.run_id }}
+          path: reports/recovery-boundary/*.txt
+          retention-days: 7

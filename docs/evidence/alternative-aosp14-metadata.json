@@ -1,0 +1,23 @@
+{
+  "scope": "alternative-base-metadata-reading-not-download-or-boot",
+  "repository": "ponces/treble_aosp",
+  "release": "v2024.08.16",
+  "release_url": "https://github.com/ponces/treble_aosp/releases/tag/v2024.08.16",
+  "release_published_at": "2024-08-16T21:56:35Z",
+  "release_body_untrusted_claims": "## Changelog\r\n- Based on `android-14.0.0_r55`\r\n- Sync with latest sources of TrebleDroid\r\n- Sync with latest gapps based on barbet `14/AP2A.240805.005`\r\n- Fix Play Integrity verdict to get a valid (software) attestation",
+  "selected_control_candidate": {
+    "name": "aosp-arm32_binder64-ab-vanilla-14.0-20240816.img.xz",
+    "size": 621525760,
+    "digest": null,
+    "browser_download_url": "https://github.com/ponces/treble_aosp/releases/download/v2024.08.16/aosp-arm32_binder64-ab-vanilla-14.0-20240816.img.xz"
+  },
+  "source_android14_commit": "78db15252bc5e0dc88da4103707eb1e4826684b1",
+  "observed_build_script_mapping": "_a64 maps to arm32_binder64, _bvN maps to vanilla, lunch uses userdebug",
+  "artifact_downloaded": false,
+  "observed_sha256": null,
+  "publisher_authenticated": false,
+  "security_patch_verified": false,
+  "phone_compatibility_verified": false,
+  "boot_verified": false,
+  "decision": "Historical offline/compatibility control only; dated2024, not secure daily-use default. Release note Play Integrity claim is not verified or adopted."
+}

@@ -1,0 +1,100 @@
+name: Ready ARM kernel and Rust ARM32 init (NOT Android boot)
+on:
+  push:
+    branches: ['arena/**']
+    paths:
+      - '.github/workflows/kernel-kit-probe.yml'
+      - 'core/crates/doxaiz-hardening/src/kernel_kit_main.rs'
+      - 'core/crates/doxaiz-hardening/src/arm32_init_fixture.rs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kernel-config:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download only pinned 49MB boot image, never execute it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p reports/kernel-kit
+          gh release download v2026.10.20 --repo jqssun/android-lineage-qemu --pattern boot_arm64only.img --dir reports/kernel-kit
+          echo 'ae59e9a19c68b693b6119975a4ebdaa042f67a00c179c2a1e90913d3bd40c6c2  reports/kernel-kit/boot_arm64only.img' | sha256sum --check --strict
+          test "$(stat -c %s reports/kernel-kit/boot_arm64only.img)" = 49070080
+      - name: Rust static boot header and embedded kernel config probe
+        run: |
+          rustc --edition=2021 --test core/crates/doxaiz-hardening/src/kernel_kit_main.rs -o reports/kernel-kit/unit-tests
+          reports/kernel-kit/unit-tests
+          rustc --edition=2021 -O core/crates/doxaiz-hardening/src/kernel_kit_main.rs -o reports/kernel-kit/probe
+          reports/kernel-kit/probe reports/kernel-kit/boot_arm64only.img reports/kernel-kit/Image > reports/kernel-kit/result.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          text = Path('reports/kernel-kit/result.txt').read_text()
+          assert len(text) < 6000
+          print('::notice title=Ready ARM kernel config NOT boot::' + text.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PY
+      - name: Build own Rust ARM32 Linux init, no downloaded guest executable
+        run: |
+          rustup target add armv7a-none-eabi
+          rustc --edition=2021 --target armv7a-none-eabi -C panic=abort -C opt-level=s -C relocation-model=static -C link-arg=--entry=_start -C link-arg=-Ttext=0x10000 core/crates/doxaiz-hardening/src/arm32_init_fixture.rs -o reports/kernel-kit/init
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          root=Path('reports/kernel-kit')
+          data=(root/'init').read_bytes()
+          assert data[:6] == b'\x7fELF\x01\x01'
+          assert struct.unpack_from('<H',data,18)[0] == 40
+          def entry(name,data,mode,ino):
+              name=name.encode()+b'\0'
+              fields=[ino,mode,0,0,1,0,len(data),0,0,0,0,len(name),0]
+              header=b'070701'+b''.join(f'{v:08x}'.encode() for v in fields)
+              head=header+name
+              head+=b'\0'*(-len(head)%4)
+              return head+data+b'\0'*(-len(data)%4)
+          cpio=entry('init',data,0o100755,1)+entry('TRAILER!!!',b'',0,2)
+          (root/'initramfs.cpio').write_bytes(cpio)
+          PY
+      - name: Boot ready ARM64 kernel with own ARM32 init under TCG, NOT Android
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-arm
+          set +e
+          timeout 180s qemu-system-aarch64 -machine virt,gic-version=3 -cpu max -accel tcg -smp 2 -m 2048 -display none -monitor none -serial stdio -nic none -no-reboot -kernel reports/kernel-kit/Image -initrd reports/kernel-kit/initramfs.cpio -append 'console=ttyAMA0 earlycon=pl011,0x9000000 rdinit=/init panic=-1' > reports/kernel-kit/serial.txt 2>&1
+          result=$?
+          set -e
+          export QEMU_EXIT="$result"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          text=Path('reports/kernel-kit/serial.txt').read_text(errors='replace')
+          assert len(text) < 2*1024*1024
+          diagnostics='\n'.join(line for line in text.splitlines() if line.startswith(('BINDER_', 'DOXAIZ_')))
+          diagnostics=diagnostics[:2500]
+          print('::notice title=Binder lifecycle diagnostic markers::'+diagnostics.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          marker='DOXAIZ_ARM32_RUST_INIT_EXECUTED_NOT_ANDROID'
+          assert marker in text, 'ARM32 Rust init did not execute; inspect serial artifact'
+          assert 'DOXAIZ_ARM32_BINDER_VERSION_8_CONFIRMED' in text, 'ARM32 binder compat ioctl not confirmed'
+          assert 'DOXAIZ_BINDER_NEGATIVE_CONTROLS_EINVAL_EBADF_CONFIRMED' in text, 'binder negative controls absent'
+          for marker in ['DOXAIZ_BINDER_NULL_EINVAL_DUPLICATE_EEXIST_CONFIRMED', 'DOXAIZ_BINDER_MOUNT_INSTANCE_ISOLATION_CONFIRMED', 'DOXAIZ_BINDER_UNLINK_LIFETIME_CONFIRMED']:
+              assert marker in text, 'binder lifecycle/isolation check absent: ' + marker
+          assert 'Linux version ' in text, 'missing real kernel banner'
+          assert 'Attempted to kill init!' in text, 'expected fixture exit kernel panic absent'
+          assert os.environ['QEMU_EXIT'] == '0', 'timeout/crash/unexpected QEMU status'
+          result='scope=ready-arm64-kernel-own-arm32-init-not-android\nkernel_banner='+next(l for l in text.splitlines() if 'Linux version ' in l)+'\narm32_rust_init_marker_seen=true\narm32_binder_version=8\nbinder_wrong_size_ioctl_errno=22\nbinder_invalid_fd_ioctl_errno=9\nbinder_null_pointer_errno=22\nbinder_duplicate_name_errno=17\nbinder_two_mount_instance_isolation=true\nbinder_unlink_path_errno=2\nbinder_open_fd_after_unlink_version=8\nbinder_transactions_tested=false\nandroid_hal_tested=false\ninit_exit_expected_kernel_panic_seen=true\nqemu_exit=0\nkvm_used=false\nandroid_boot_attempted=false\nselected_gsi_loaded=false\nboot_approved=false\n'
+          Path('reports/kernel-kit/runtime.txt').write_text(result)
+          print('::notice title=Ready ARM kernel ARM32 init NOT Android boot::'+result.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PY
+      - name: Delete downloaded binary on every outcome
+        if: always()
+        run: rm -f reports/kernel-kit/boot_arm64only.img reports/kernel-kit/Image reports/kernel-kit/init reports/kernel-kit/initramfs.cpio
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: kernel-config-${{ github.run_id }}
+          path: reports/kernel-kit/*.txt
+          retention-days: 7

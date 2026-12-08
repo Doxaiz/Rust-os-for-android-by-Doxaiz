@@ -1,0 +1,185 @@
+{
+  "scope": "source-reading-not-suite-execution",
+  "sources": [
+    {
+      "id": 1,
+      "repository": "torvalds/linux",
+      "ref": "v6.12",
+      "path": "Documentation/admin-guide/binderfs.rst",
+      "blob_sha": "41a4db00df8dd4ff4e5dc8f2f97d8f2603ba0661",
+      "url": "https://github.com/torvalds/linux/blob/v6.12/Documentation/admin-guide/binderfs.rst",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 2,
+      "repository": "torvalds/linux",
+      "ref": "v6.12",
+      "path": "include/uapi/linux/android/binder.h",
+      "blob_sha": "1fd92021a573aab833291f92e167152e36f9b69c",
+      "url": "https://github.com/torvalds/linux/blob/v6.12/include/uapi/linux/android/binder.h",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 3,
+      "repository": "torvalds/linux",
+      "ref": "v6.12",
+      "path": "include/uapi/linux/android/binderfs.h",
+      "blob_sha": "87410477aea91cdccf57af137c74b2c8adc08187",
+      "url": "https://github.com/torvalds/linux/blob/v6.12/include/uapi/linux/android/binderfs.h",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 4,
+      "repository": "torvalds/linux",
+      "ref": "v6.12",
+      "path": "tools/testing/selftests/filesystems/binderfs/binderfs_test.c",
+      "blob_sha": "319567f0fae140132f73a794624d42db45228bd9",
+      "url": "https://github.com/torvalds/linux/blob/v6.12/tools/testing/selftests/filesystems/binderfs/binderfs_test.c",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 5,
+      "repository": "torvalds/linux",
+      "ref": "v6.12",
+      "path": "Documentation/dev-tools/kselftest.rst",
+      "blob_sha": "f3766e326d1e33e9fc68dee9814ffeb3c69fc08b",
+      "url": "https://github.com/torvalds/linux/blob/v6.12/Documentation/dev-tools/kselftest.rst",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 6,
+      "repository": "linux-test-project/ltp",
+      "ref": "6770e391e1396765355a0129fbc99e4a1a700831",
+      "path": "README.rst",
+      "blob_sha": "06600cf20f279b0358d7dd8ef8ec48d1ff0d34e2",
+      "url": "https://github.com/linux-test-project/ltp/blob/6770e391e1396765355a0129fbc99e4a1a700831/README.rst",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 7,
+      "repository": "google/syzkaller",
+      "ref": "617fb20a6f48a9dc3dee2c960cc6707dd8b84230",
+      "path": "docs/linux/setup_linux-host_qemu-vm_arm64-kernel.md",
+      "blob_sha": "25246a3f83bf3fc62b6a75ff712416cc413e947f",
+      "url": "https://github.com/google/syzkaller/blob/617fb20a6f48a9dc3dee2c960cc6707dd8b84230/docs/linux/setup_linux-host_qemu-vm_arm64-kernel.md",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 8,
+      "repository": "google/syzkaller",
+      "ref": "617fb20a6f48a9dc3dee2c960cc6707dd8b84230",
+      "path": "docs/linux/setup_linux-host_android-virtual-device_x86-64-kernel.md",
+      "blob_sha": "c5e36c85b1228ac5b6878a4a80694eeb52059f31",
+      "url": "https://github.com/google/syzkaller/blob/617fb20a6f48a9dc3dee2c960cc6707dd8b84230/docs/linux/setup_linux-host_android-virtual-device_x86-64-kernel.md",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 9,
+      "repository": "google/perfetto",
+      "ref": "74f90b62d22176a043fd55a4b0624f8a7f77d034",
+      "path": "docs/case-studies/memory.md",
+      "blob_sha": "7e0681160eb7bbfd16e7ee82172217c497bf69b4",
+      "url": "https://github.com/google/perfetto/blob/74f90b62d22176a043fd55a4b0624f8a7f77d034/docs/case-studies/memory.md",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 10,
+      "repository": "google/perfetto",
+      "ref": "74f90b62d22176a043fd55a4b0624f8a7f77d034",
+      "path": "docs/getting-started/memory-profiling.md",
+      "blob_sha": "5f429c03b4a7c62deac28e5852a2e67a0b6dafbb",
+      "url": "https://github.com/google/perfetto/blob/74f90b62d22176a043fd55a4b0624f8a7f77d034/docs/getting-started/memory-profiling.md",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 11,
+      "repository": "google/perfetto",
+      "ref": "74f90b62d22176a043fd55a4b0624f8a7f77d034",
+      "path": "docs/getting-started/local-android-trace-recording.md",
+      "blob_sha": "da401361b1bcf1b4dc6965de9757df8f3a8bf97f",
+      "url": "https://github.com/google/perfetto/blob/74f90b62d22176a043fd55a4b0624f8a7f77d034/docs/getting-started/local-android-trace-recording.md",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 12,
+      "repository": "aosp-mirror/platform_system_core",
+      "ref": "a3b721a32242006b59cb12bd62c9133632af3a2d",
+      "path": "bootstat/README.md",
+      "blob_sha": "76ea6c1e3645b5f63b71f40eb1af5642da8c3af7",
+      "url": "https://github.com/aosp-mirror/platform_system_core/blob/a3b721a32242006b59cb12bd62c9133632af3a2d/bootstat/README.md",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 13,
+      "repository": "aosp-mirror/platform_system_core",
+      "ref": "a3b721a32242006b59cb12bd62c9133632af3a2d",
+      "path": "init/README.md",
+      "blob_sha": "6a66f14396c015c9a99c5db311045a55cbfaced9",
+      "url": "https://github.com/aosp-mirror/platform_system_core/blob/a3b721a32242006b59cb12bd62c9133632af3a2d/init/README.md",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 14,
+      "repository": "aosp-mirror/platform_system_core",
+      "ref": "a3b721a32242006b59cb12bd62c9133632af3a2d",
+      "path": "fs_mgr/README.overlayfs.md",
+      "blob_sha": "94b2f8c0bd60757838a053c62c1f1e4d4216d506",
+      "url": "https://github.com/aosp-mirror/platform_system_core/blob/a3b721a32242006b59cb12bd62c9133632af3a2d/fs_mgr/README.overlayfs.md",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 15,
+      "repository": "aosp-mirror-neo/platform_system_libvintf",
+      "ref": "9a095008eaf2b4ac7cb6e9d2da6aeca596f04062",
+      "path": "check_vintf.cpp",
+      "blob_sha": "3e4e105d78890dc05771b4315f96088f60dde0fe",
+      "url": "https://github.com/aosp-mirror-neo/platform_system_libvintf/blob/9a095008eaf2b4ac7cb6e9d2da6aeca596f04062/check_vintf.cpp",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 16,
+      "repository": "aosp-mirror-neo/platform_system_gsid",
+      "ref": "7b23404f158a0b2e9637cd63031804851d862da7",
+      "path": "gsi_tool.cpp",
+      "blob_sha": "6f7816379283ccc776fcd06d0eb216bfb073214b",
+      "url": "https://github.com/aosp-mirror-neo/platform_system_gsid/blob/7b23404f158a0b2e9637cd63031804851d862da7/gsi_tool.cpp",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 17,
+      "repository": "aosp-mirror-neo/platform_test_vts",
+      "ref": "912d37d7382645915f5b377afa03f336d455c2fe",
+      "path": "tests/selinux_test/Android.bp",
+      "blob_sha": "0baffcf9946942a4525da1829eeb544ec68367aa",
+      "url": "https://github.com/aosp-mirror-neo/platform_test_vts/blob/912d37d7382645915f5b377afa03f336d455c2fe/tests/selinux_test/Android.bp",
+      "read": true,
+      "upstream_code_executed": false
+    },
+    {
+      "id": 18,
+      "repository": "aosp-mirror-neo/platform_test_vts",
+      "ref": "912d37d7382645915f5b377afa03f336d455c2fe",
+      "path": "tests/kernel_proc_file_api_test/vts_kernel_proc_file_api_test.py",
+      "blob_sha": "c33d813fc5453c652b79472f13e20fe835f7227a",
+      "url": "https://github.com/aosp-mirror-neo/platform_test_vts/blob/912d37d7382645915f5b377afa03f336d455c2fe/tests/kernel_proc_file_api_test/vts_kernel_proc_file_api_test.py",
+      "read": true,
+      "upstream_code_executed": false
+    }
+  ]
+}
