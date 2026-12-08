@@ -89,7 +89,7 @@ def ppm_thumbnail(data):
     rgb = data[header.end():]
     if len(rgb) != width * height * 3:
         raise ValueError('truncated/oversized PPM')
-    tw = min(240, width)
+    tw = min(640, width)
     th = max(1, height * tw // width)
     rows = bytearray()
     for y in range(th):
@@ -149,7 +149,7 @@ def main():
                 '-serial', 'file:' + str(ROOT / 'serial.txt'), '-no-reboot',
                 '-drive', f'if=pflash,unit=0,file={firmware},format=raw,readonly=on',
                 '-drive', f'if=pflash,unit=1,file={ROOT / "vars.raw"},format=raw,snapshot=on',
-                '-device', 'virtio-gpu-pci', '-device', 'qemu-xhci,id=usb-bus',
+                '-vga', 'none', '-device', 'virtio-gpu-pci,id=android-gpu', '-device', 'qemu-xhci,id=usb-bus',
                 '-device', 'usb-kbd,bus=usb-bus.0', '-device', 'usb-tablet,bus=usb-bus.0',
                 '-device', 'virtio-rng-pci', '-device', 'virtio-serial',
                 '-device', 'virtio-net-pci,netdev=net0', '-netdev',
