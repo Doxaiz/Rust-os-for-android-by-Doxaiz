@@ -1,0 +1,46 @@
+name: Original ready Lineage VM baseline (NOT ARM GSI)
+on:
+  push:
+    branches: ['arena/**']
+    paths:
+      - '.github/workflows/ready-vm-baseline.yml'
+      - 'scripts/observe-ready-vm.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  original-vm:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download matched ready VM, pinned identity not publisher trust
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p reports/ready-vm
+          gh release download v2026.10.20 --repo jqssun/android-lineage-qemu --pattern UTM-VM-lineage-24.0-20261020-jqssun-virtio_x86_64.zip --output reports/ready-vm/vm.zip
+          test "$(stat -c %s reports/ready-vm/vm.zip)" = 1198641966
+          echo '1402705616973efbbf52af800080ede13459128907be427f3ce2f31424fe1a35  reports/ready-vm/vm.zip' | sha256sum --check --strict
+      - name: Distro tools, no external setup scripts or paid provisioning
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf adb acl
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - name: Boot original matched disks with snapshot writes and loopback-only ADB
+        run: python3 scripts/observe-ready-vm.py
+      - name: Always delete image/archive/firmware copies
+        if: always()
+        run: rm -f reports/ready-vm/vm.zip reports/ready-vm/vda.qcow2 reports/ready-vm/vdb.qcow2 reports/ready-vm/efi_vars.fd
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: original-vm-observation-${{ github.run_id }}
+          path: |
+            reports/ready-vm/*.txt
+            reports/ready-vm/result.json
+          retention-days: 7

@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Original Lineage VM baseline only; never a selected ARM GSI/phone boot claim."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+import zipfile
+
+ROOT = Path('reports/ready-vm')
+ARCHIVE = ROOT / 'vm.zip'
+
+
+def extract_selected(archive, destination):
+    """No extractall: only three exact leaf names, unique, bounded and regular."""
+    names = {'vda.qcow2', 'vdb.qcow2', 'efi_vars.fd'}
+    chosen = {}
+    with zipfile.ZipFile(archive) as z:
+        for entry in z.infolist():
+            leaf = entry.filename.rsplit('/', 1)[-1]
+            if leaf not in names:
+                continue
+            if leaf in chosen or entry.is_dir() or (entry.external_attr >> 16) & 0o170000 == 0o120000:
+                raise ValueError('duplicate/nonregular VM asset')
+            if entry.file_size > 12 * 1024**3 or entry.file_size < 1:
+                raise ValueError('VM asset size outside bound')
+            chosen[leaf] = entry
+        if set(chosen) != names or sum(e.file_size for e in chosen.values()) > 20 * 1024**3:
+            raise ValueError('missing/oversized matched disk set')
+        for name, entry in chosen.items():
+            with z.open(entry) as src, (destination / name).open('xb') as dst:
+                total = 0
+                while data := src.read(1024 * 1024):
+                    total += len(data)
+                    if total > entry.file_size:
+                        raise ValueError('asset exceeds advertised size')
+                    dst.write(data)
+                if total != entry.file_size:
+                    raise ValueError('short asset')
+    return {name: entry.file_size for name, entry in chosen.items()}
+
+
+def command(args, timeout=12):
+    result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout, check=False)
+    return result.returncode, result.stdout[:128 * 1024].decode(errors='replace')
+
+
+def main():
+    ROOT.mkdir(parents=True, exist_ok=True)
+    report = {'scope': 'original-ready-Lineage-x86_64-VM-not-ARM-GSI-or-DoxaizOS',
+              'guest_memory_mib': 2048, 'selected_gsi_attached': False, 'phone_compatibility_verified': False,
+              'boot_completed': False, 'performance_measured': False, 'release_approved': False}
+    proc = None
+    try:
+        report['assets'] = extract_selected(ARCHIVE, ROOT)
+        firmware = Path('/usr/share/OVMF/OVMF_CODE_4M.fd')
+        if not firmware.is_file():
+            raise ValueError('required distro firmware absent')
+        if not os.access('/dev/kvm', os.R_OK | os.W_OK):
+            raise ValueError('KVM unavailable; no silent TCG fallback')
+        # Disable guest egress/restrict networking; ADB forwarded on runner LOOPBACK only.
+        args = ['qemu-system-x86_64', '-machine', 'q35', '-accel', 'kvm', '-cpu', 'host',
+                '-smp', '2', '-m', '2048', '-display', 'none', '-monitor', 'none',
+                '-serial', 'file:' + str(ROOT / 'serial.txt'), '-no-reboot',
+                '-drive', f'if=pflash,unit=0,file={firmware},format=raw,readonly=on',
+                '-drive', f'if=pflash,unit=1,file={ROOT / "efi_vars.fd"},format=raw,snapshot=on',
+                '-device', 'virtio-gpu-pci', '-device', 'qemu-xhci,id=usb-bus',
+                '-device', 'usb-kbd,bus=usb-bus.0', '-device', 'usb-tablet,bus=usb-bus.0',
+                '-device', 'virtio-rng-pci', '-device', 'virtio-serial',
+                '-device', 'virtio-net-pci,netdev=net0', '-netdev',
+                'user,id=net0,restrict=on,hostfwd=tcp:127.0.0.1:15555-:5555']
+        for index, name in enumerate(('vda', 'vdb')):
+            args += ['-device', f'virtio-blk-pci,drive={name},bootindex={index}',
+                     '-drive', f'file={ROOT / (name + ".qcow2")},if=none,id={name},format=qcow2,snapshot=on']
+        with (ROOT / 'qemu.txt').open('w') as log:
+            proc = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT)
+            deadline = time.monotonic() + 720
+            while time.monotonic() < deadline and proc.poll() is None:
+                command(['adb', 'connect', '127.0.0.1:15555'])
+                code, text = command(['adb', '-s', '127.0.0.1:15555', 'shell', 'getprop', 'sys.boot_completed'])
+                if code == 0 and text.strip() == '1':
+                    report['boot_completed'] = True
+                    break
+                time.sleep(10)
+            report['qemu_exit_before_cleanup'] = proc.poll()
+            if report['boot_completed']:
+                observations = {}
+                for key in ['ro.build.fingerprint', 'ro.build.version.sdk', 'ro.product.cpu.abilist', 'ro.build.type']:
+                    code, text = command(['adb', '-s', '127.0.0.1:15555', 'shell', 'getprop', key])
+                    if code != 0:
+                        raise ValueError('ADB identity query failed')
+                    observations[key] = text.strip()
+                if 'x86_64' not in observations['ro.product.cpu.abilist']:
+                    raise ValueError('unexpected guest ABI')
+                report['identity'] = observations
+                for name, shell in [('meminfo', ['cat', '/proc/meminfo']), ('selinux', ['getenforce']),
+                                    ('services', ['service', 'list']), ('memory-pressure', ['cat', '/proc/pressure/memory'])]:
+                    code, text = command(['adb', '-s', '127.0.0.1:15555', 'shell'] + shell)
+                    (ROOT / (name + '.txt')).write_text(text)
+                    report[name + '_query_exit'] = code
+            else:
+                report['observation'] = 'no confirmed Android boot within budget; not boot PASS'
+    except Exception as error:
+        report['error'] = str(error)[:1000]
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=10)
+        serial = ROOT / 'serial.txt'
+        if serial.exists():
+            # Small failure/boot diagnostics only, avoid giant API notice.
+            with serial.open(errors='replace') as src:
+                text = src.read(2 * 1024 * 1024)
+            report['serial_diagnostics'] = [l[:300] for l in text.splitlines()
+                                            if re.search(r'(?:^|\s)init:\s|Kernel panic|Booting|error:', l)][-8:]
+        (ROOT / 'result.json').write_text(json.dumps(report, indent=2) + '\n')
+        message = json.dumps(report)
+        print('::notice title=Original ready VM baseline NOT ARM GSI::' + message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+    # Diagnostic completion and boot approval are separate; missing boot must fail this gate.
+    return 0 if report['boot_completed'] and 'error' not in report else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
