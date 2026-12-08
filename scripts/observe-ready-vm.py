@@ -54,6 +54,18 @@ def main():
     proc = None
     try:
         report['assets'] = extract_selected(ARCHIVE, ROOT)
+        # UTM may store EFI vars in qcow2 despite the .fd extension.
+        code, info = command(['qemu-img', 'info', '--output=json', str(ROOT / 'efi_vars.fd')])
+        if code:
+            raise ValueError('EFI vars format probe failed: ' + info[:400])
+        metadata = json.loads(info)
+        if metadata.get('format') not in ('raw', 'qcow2') or not 0 < metadata.get('virtual-size', 0) <= 2 * 1024**2:
+            raise ValueError('unexpected bounded EFI vars geometry')
+        report['efi_vars_input_format'] = metadata['format']
+        report['efi_vars_virtual_bytes'] = metadata['virtual-size']
+        code, info = command(['qemu-img', 'convert', '-f', metadata['format'], '-O', 'raw', str(ROOT / 'efi_vars.fd'), str(ROOT / 'vars.raw')])
+        if code:
+            raise ValueError('EFI vars conversion failed: ' + info[:400])
         firmware = Path('/usr/share/OVMF/OVMF_CODE_4M.fd')
         if not firmware.is_file():
             raise ValueError('required distro firmware absent')
@@ -64,7 +76,7 @@ def main():
                 '-smp', '2', '-m', '2048', '-display', 'none', '-monitor', 'none',
                 '-serial', 'file:' + str(ROOT / 'serial.txt'), '-no-reboot',
                 '-drive', f'if=pflash,unit=0,file={firmware},format=raw,readonly=on',
-                '-drive', f'if=pflash,unit=1,file={ROOT / "efi_vars.fd"},format=raw,snapshot=on',
+                '-drive', f'if=pflash,unit=1,file={ROOT / "vars.raw"},format=raw,snapshot=on',
                 '-device', 'virtio-gpu-pci', '-device', 'qemu-xhci,id=usb-bus',
                 '-device', 'usb-kbd,bus=usb-bus.0', '-device', 'usb-tablet,bus=usb-bus.0',
                 '-device', 'virtio-rng-pci', '-device', 'virtio-serial',
@@ -111,6 +123,9 @@ def main():
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait(timeout=10)
+        qemu_log = ROOT / 'qemu.txt'
+        if qemu_log.exists():
+            report['qemu_diagnostics'] = qemu_log.read_text(errors='replace')[:1600]
         serial = ROOT / 'serial.txt'
         if serial.exists():
             # Small failure/boot diagnostics only, avoid giant API notice.

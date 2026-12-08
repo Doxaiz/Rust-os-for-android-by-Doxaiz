@@ -28,14 +28,14 @@ jobs:
       - name: Distro tools, no external setup scripts or paid provisioning
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf adb acl
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf adb acl
           test -c /dev/kvm
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
       - name: Boot original matched disks with snapshot writes and loopback-only ADB
         run: python3 scripts/observe-ready-vm.py
       - name: Always delete image/archive/firmware copies
         if: always()
-        run: rm -f reports/ready-vm/vm.zip reports/ready-vm/vda.qcow2 reports/ready-vm/vdb.qcow2 reports/ready-vm/efi_vars.fd
+        run: rm -f reports/ready-vm/vm.zip reports/ready-vm/vda.qcow2 reports/ready-vm/vdb.qcow2 reports/ready-vm/efi_vars.fd reports/ready-vm/vars.raw
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
