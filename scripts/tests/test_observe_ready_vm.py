@@ -43,3 +43,16 @@ class ExtractTests(unittest.TestCase):
         link.create_system = 3
         link.external_attr = 0o120777 << 16
         self.run_archive([(link, b'/etc/passwd'), ('vdb.qcow2', b'x'), ('efi_vars.fd', b'x')], fail=True)
+
+
+class ScreenshotTests(unittest.TestCase):
+    def test_ppm_becomes_png(self):
+        data = vm.ppm_thumbnail(b'P6\n2 1\n255\n' + bytes([255, 0, 0, 0, 255, 0]))
+        self.assertTrue(data.startswith(b'\x89PNG\r\n\x1a\n'))
+        self.assertIn(b'IHDR', data)
+        self.assertIn(b'IEND', data)
+
+    def test_invalid_and_truncated_ppm_refused(self):
+        for data in [b'', b'P3 1 1 255 0 0 0', b'P6\n1 1\n255\nxx', b'P6\n99999 1\n255\n']:
+            with self.assertRaises(ValueError):
+                vm.ppm_thumbnail(data)

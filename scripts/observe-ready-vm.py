@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Original Lineage VM baseline only; never a selected ARM GSI/phone boot claim."""
 import json
+import base64
+import socket
+import struct
+import zlib
 import os
 from pathlib import Path
 import re
@@ -46,6 +50,73 @@ def command(args, timeout=12):
     return result.returncode, result.stdout[:128 * 1024].decode(errors='replace')
 
 
+def qmp_commands(path, commands):
+    """Local Unix monitor only, bounded replies and timeout, no TCP exposure."""
+    with socket.socket(socket.AF_UNIX) as sock:
+        sock.settimeout(8)
+        sock.connect(str(path))
+        with sock.makefile('rwb') as stream:
+            def receive():
+                for _ in range(64):
+                    line = stream.readline(65537)
+                    if not line or len(line) > 65536:
+                        raise ValueError('invalid bounded QMP reply')
+                    reply = json.loads(line)
+                    if 'event' not in reply:
+                        return reply
+                raise ValueError('too many QMP events')
+            if 'QMP' not in receive():
+                raise ValueError('missing QMP greeting')
+            results = []
+            for request in [{'execute': 'qmp_capabilities'}] + commands:
+                stream.write(json.dumps(request).encode() + b'\n')
+                stream.flush()
+                reply = receive()
+                if 'error' in reply or 'return' not in reply:
+                    raise ValueError('QMP request failed: ' + str(reply)[:400])
+                results.append(reply['return'])
+            return results[1:]
+
+
+def ppm_thumbnail(data):
+    # QEMU screendump P6; reject unsupported headers instead of guessing layout.
+    header = re.match(rb'P6\s+(\d+)\s+(\d+)\s+255\n', data)
+    if not header:
+        raise ValueError('unsupported QEMU PPM header')
+    width, height = map(int, header.groups())
+    if not 0 < width <= 4096 or not 0 < height <= 4096 or width * height > 5_000_000:
+        raise ValueError('screen dimensions outside bound')
+    rgb = data[header.end():]
+    if len(rgb) != width * height * 3:
+        raise ValueError('truncated/oversized PPM')
+    tw = min(240, width)
+    th = max(1, height * tw // width)
+    rows = bytearray()
+    for y in range(th):
+        rows.append(0)  # PNG no-filter scanline
+        for x in range(tw):
+            offset = ((y * height // th) * width + x * width // tw) * 3
+            rows.extend(rgb[offset:offset + 3])
+    def chunk(kind, payload):
+        return struct.pack('>I', len(payload)) + kind + payload + struct.pack('>I', zlib.crc32(kind + payload))
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', tw, th, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
+
+
+def capture_screen(report):
+    image = (ROOT / 'screen.ppm').resolve()
+    result = qmp_commands(ROOT / 'monitor.sock', [
+        {'execute': 'query-status'},
+        {'execute': 'screendump', 'arguments': {'filename': str(image)}}])
+    report['qmp_status'] = result[0]
+    with image.open('rb') as src:
+        thumbnail = ppm_thumbnail(src.read(15_000_100))
+    (ROOT / 'screen-thumbnail.png').write_bytes(thumbnail)
+    encoded = base64.b64encode(thumbnail).decode()
+    if len(encoded) <= 50000:
+        print('::notice title=Original VM screenshot thumbnail NOT boot proof::' + encoded)
+    report['screenshot_captured'] = True
+
+
 def main():
     ROOT.mkdir(parents=True, exist_ok=True)
     report = {'scope': 'original-ready-Lineage-x86_64-VM-not-ARM-GSI-or-DoxaizOS',
@@ -74,6 +145,7 @@ def main():
         # Disable guest egress/restrict networking; ADB forwarded on runner LOOPBACK only.
         args = ['qemu-system-x86_64', '-machine', 'q35', '-accel', 'kvm', '-cpu', 'host',
                 '-smp', '2', '-m', '2048', '-display', 'none', '-monitor', 'none',
+                '-qmp', f'unix:{ROOT / "monitor.sock"},server=on,wait=off',
                 '-serial', 'file:' + str(ROOT / 'serial.txt'), '-no-reboot',
                 '-drive', f'if=pflash,unit=0,file={firmware},format=raw,readonly=on',
                 '-drive', f'if=pflash,unit=1,file={ROOT / "vars.raw"},format=raw,snapshot=on',
@@ -119,6 +191,10 @@ def main():
         report['error'] = str(error)[:1000]
     finally:
         if proc is not None and proc.poll() is None:
+            try:
+                capture_screen(report)
+            except Exception as error:
+                report['screenshot_error'] = str(error)[:600]
             proc.terminate()
             try:
                 proc.wait(timeout=10)

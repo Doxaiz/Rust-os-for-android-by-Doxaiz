@@ -43,4 +43,5 @@ jobs:
           path: |
             reports/ready-vm/*.txt
             reports/ready-vm/result.json
+            reports/ready-vm/screen-thumbnail.png
           retention-days: 7
