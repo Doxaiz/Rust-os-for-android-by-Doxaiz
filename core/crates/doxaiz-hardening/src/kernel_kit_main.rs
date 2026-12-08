@@ -13,6 +13,13 @@ fn kernel(b:&[u8])->Result<&[u8],String>{
     if size<64{return Err("short kernel".into())}
     b.get(4096..4096usize.checked_add(size).ok_or("overflow")?).ok_or_else(||"truncated kernel".into())
 }
+fn ramdisk(b:&[u8])->Result<&[u8],String>{
+    let k=kernel(b)?;
+    let start=4096usize.checked_add(k.len()).and_then(|v|v.checked_add(4095)).ok_or("ramdisk offset overflow")? & !4095;
+    let size=word(b,12)?;
+    if size==0{return Err("empty ramdisk".into())}
+    b.get(start..start.checked_add(size).ok_or("ramdisk size overflow")?).ok_or_else(||"truncated ramdisk".into())
+}
 fn config_gzip(k:&[u8])->Result<&[u8],String>{
     let starts:Vec<_>=k.windows(8).enumerate().filter_map(|(i,w)|(w==b"IKCFG_ST").then_some(i+8)).collect();
     if starts.len()!=1{return Err(format!("expected one embedded config marker, got {}",starts.len()))}
@@ -38,6 +45,13 @@ fn run()->Result<(),String>{
         let mut output=fs::OpenOptions::new().write(true).create_new(true).open(destination).map_err(|e|e.to_string())?;
         output.write_all(k).map_err(|e|e.to_string())?;
     }
+    if let Some(destination)=std::env::args_os().nth(3) {
+        use std::io::Write;
+        let data=ramdisk(&b)?;
+        let mut output=fs::OpenOptions::new().write(true).create_new(true).open(destination).map_err(|e|e.to_string())?;
+        output.write_all(data).map_err(|e|e.to_string())?;
+        println!("ramdisk_bytes={}",data.len());
+    }
     let compressed=config_gzip(k)?;
     let temporary=std::env::temp_dir().join(format!("doxaiz-kernel-config-{}.gz",std::process::id()));
     use std::io::Write;
@@ -61,5 +75,9 @@ fn main()->ExitCode{match run(){Ok(())=>ExitCode::SUCCESS,Err(e)=>{eprintln!("ke
  use super::*;
  #[test]fn flags_are_exact_and_duplicates_refused(){assert_eq!(flag("CONFIG_COMPAT=y\n","CONFIG_COMPAT").unwrap(),"y");assert_eq!(flag("# CONFIG_COMPAT is not set","CONFIG_COMPAT").unwrap(),"n");assert_eq!(flag("CONFIG_COMPAT_OTHER=y","CONFIG_COMPAT").unwrap(),"unknown");assert!(flag("CONFIG_COMPAT=y\n# CONFIG_COMPAT is not set","CONFIG_COMPAT").is_err());}
  #[test]fn header_is_bounded(){assert!(kernel(&[]).is_err());let mut b=vec![0;4160];b[..8].copy_from_slice(b"ANDROID!");b[8..12].copy_from_slice(&64u32.to_le_bytes());b[20..24].copy_from_slice(&1584u32.to_le_bytes());b[40..44].copy_from_slice(&4u32.to_le_bytes());assert_eq!(kernel(&b).unwrap().len(),64);b.pop();assert!(kernel(&b).is_err());}
+ #[test]fn ramdisk_alignment_and_bounds(){
+  let mut b=vec![0;8196];b[..8].copy_from_slice(b"ANDROID!");b[8..12].copy_from_slice(&65u32.to_le_bytes());b[12..16].copy_from_slice(&4u32.to_le_bytes());b[20..24].copy_from_slice(&1584u32.to_le_bytes());b[40..44].copy_from_slice(&4u32.to_le_bytes());b[8192..].copy_from_slice(b"test");
+  assert_eq!(ramdisk(&b).unwrap(),b"test");b.pop();assert!(ramdisk(&b).is_err());b[12..16].fill(0);assert!(ramdisk(&b).is_err());
+ }
  #[test]fn gzip_markers_are_required_and_unique(){assert!(config_gzip(b"none").is_err());assert_eq!(config_gzip(b"IKCFG_ST\x1f\x8bxxIKCFG_ED").unwrap(),b"\x1f\x8bxx");assert!(config_gzip(b"IKCFG_ST\x1f\x8bIKCFG_STIKCFG_ED").is_err());}
 }
