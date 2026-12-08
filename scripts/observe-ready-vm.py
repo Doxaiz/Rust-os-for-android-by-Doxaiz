@@ -87,10 +87,12 @@ def main():
                      '-drive', f'file={ROOT / (name + ".qcow2")},if=none,id={name},format=qcow2,snapshot=on']
         with (ROOT / 'qemu.txt').open('w') as log:
             proc = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT)
-            deadline = time.monotonic() + 720
+            deadline = time.monotonic() + 180
             while time.monotonic() < deadline and proc.poll() is None:
-                command(['adb', 'connect', '127.0.0.1:15555'])
+                connect_code, connect_text = command(['adb', 'connect', '127.0.0.1:15555'])
+                report['last_adb_connect'] = {'exit': connect_code, 'text': connect_text[:500]}
                 code, text = command(['adb', '-s', '127.0.0.1:15555', 'shell', 'getprop', 'sys.boot_completed'])
+                report['last_boot_property_query'] = {'exit': code, 'text': text[:500]}
                 if code == 0 and text.strip() == '1':
                     report['boot_completed'] = True
                     break
@@ -103,7 +105,7 @@ def main():
                     if code != 0:
                         raise ValueError('ADB identity query failed')
                     observations[key] = text.strip()
-                if 'x86_64' not in observations['ro.product.cpu.abilist']:
+                if 'x86_64' not in observations['ro.product.cpu.abilist'] or 'virtio_x86_64' not in observations['ro.build.fingerprint']:
                     raise ValueError('unexpected guest ABI')
                 report['identity'] = observations
                 for name, shell in [('meminfo', ['cat', '/proc/meminfo']), ('selinux', ['getenforce']),
@@ -131,6 +133,8 @@ def main():
             # Small failure/boot diagnostics only, avoid giant API notice.
             with serial.open(errors='replace') as src:
                 text = src.read(2 * 1024 * 1024)
+            report['system_server_named_in_serial'] = 'system_server' in text
+            report['adbd_diagnostics'] = [l[:300] for l in text.splitlines() if 'adbd' in l][-5:]
             report['serial_diagnostics'] = [l[:300] for l in text.splitlines()
                                             if re.search(r'(?:^|\s)init:\s|Kernel panic|Booting|error:', l)][-8:]
         (ROOT / 'result.json').write_text(json.dumps(report, indent=2) + '\n')
