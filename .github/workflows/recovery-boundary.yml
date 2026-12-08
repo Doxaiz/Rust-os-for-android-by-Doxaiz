@@ -35,12 +35,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-system-arm
           set +e
-          timeout 90s qemu-system-aarch64 -machine virt,gic-version=3 -cpu max -accel tcg -smp 2 -m 2048 -display none -monitor none -serial stdio -nic none -no-reboot -kernel reports/recovery-boundary/Image -initrd reports/recovery-boundary/ramdisk -append 'console=ttyAMA0 earlycon=pl011,0x9000000 androidboot.console=ttyAMA0 androidboot.hardware=virtio androidboot.force_normal_boot=0 panic=-1' > reports/recovery-boundary/serial.txt 2>&1
+          timeout 90s qemu-system-aarch64 -machine virt,gic-version=3 -cpu max -accel tcg -smp 2 -m 2048 -display none -monitor none -serial stdio -nic none -no-reboot -kernel reports/recovery-boundary/Image -initrd reports/recovery-boundary/ramdisk -append 'console=ttyAMA0 earlycon=pl011,0x9000000 androidboot.console=ttyAMA0 androidboot.hardware=virtio androidboot.force_normal_boot=0 arm64.nobti panic=-1' > reports/recovery-boundary/serial.txt 2>&1
           result=$?
           set -e
           export QEMU_EXIT="$result"
           python3 - <<'PY'
-          import os,json
+          import os,json,re
           from pathlib import Path
           root=Path('reports/recovery-boundary')
           text=(root/'serial.txt').read_text(errors='replace')
@@ -48,8 +48,11 @@ jobs:
           assert 'Linux version ' in text, 'kernel did not reach banner'
           code=int(os.environ['QEMU_EXIT'])
           assert code in (0,124), 'unexpected emulator failure; not an accepted observation'
-          init_lines=[l for l in text.splitlines() if 'init:' in l or 'libfs_mgr' in l or 'Kernel panic' in l]
-          report={'scope':'original-recovery-no-disks-boundary-observation-not-GSI-boot','qemu_exit':code,'timed_out':code==124,'kernel_banner_seen':True,'android_init_log_seen':any('init:' in l for l in init_lines),'selected_gsi_attached':False,'vendor_disk_attached':False,'android_framework_boot_verified':False,'recovery_ui_verified':False,'boot_approved':False,'diagnostic_lines':init_lines[-22:]}
+          is_init=lambda line: re.search(r'(?:^|\s)init:\s',line) is not None
+          init_lines=[l for l in text.splitlines() if is_init(l) or 'libfs_mgr' in l or 'Kernel panic' in l]
+          assert not is_init('mem auto-init: stack:all'), 'init classifier false positive'
+          assert is_init('[    1.2][ T1] init: first stage started!')
+          report={'scope':'original-recovery-no-disks-boundary-observation-not-GSI-boot','qemu_exit':code,'timed_out':code==124,'kernel_banner_seen':True,'android_init_log_seen':any(is_init(l) for l in init_lines),'lab_kernel_arg_arm64_nobti':True,'selected_gsi_attached':False,'vendor_disk_attached':False,'android_framework_boot_verified':False,'recovery_ui_verified':False,'boot_approved':False,'diagnostic_lines':init_lines[-22:]}
           (root/'result.txt').write_text(json.dumps(report,indent=2)+'\n')
           message=json.dumps(report)
           print('::notice title=Original recovery boundary NOT GSI boot::'+message.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
